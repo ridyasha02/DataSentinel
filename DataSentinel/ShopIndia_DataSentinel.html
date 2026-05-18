@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ShopIndia — DataSentinel Demo App</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', sans-serif; background:#f5f5f5; color:#333; }
+
+  /* ── Top bar ── */
+  .topbar { background:#2874f0; color:#fff; padding:12px 24px; display:flex; align-items:center; justify-content:space-between; }
+  .topbar-logo { font-size:22px; font-weight:700; letter-spacing:-0.5px; }
+  .topbar-right { display:flex; gap:16px; align-items:center; font-size:13px; }
+  .cart-btn { background:#fb641b; border:none; color:#fff; padding:8px 18px; border-radius:3px; font-size:13px; cursor:pointer; font-weight:500; }
+
+  /* ── Layout ── */
+  .layout { display:grid; grid-template-columns:220px 1fr 300px; gap:16px; padding:16px 24px; max-width:1400px; margin:0 auto; }
+
+  /* ── Sidebar ── */
+  .sidebar { background:#fff; border-radius:4px; padding:16px; height:fit-content; border:1px solid #e0e0e0; }
+  .sidebar h3 { font-size:13px; font-weight:600; color:#878787; text-transform:uppercase; margin-bottom:10px; }
+  .filter-item { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer; }
+  .filter-item input { accent-color:#2874f0; }
+
+  /* ── Products ── */
+  .products-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  .product-card { background:#fff; border:1px solid #e0e0e0; border-radius:4px; padding:16px; cursor:pointer; transition:box-shadow .2s; }
+  .product-card:hover { box-shadow:0 2px 12px rgba(0,0,0,0.12); }
+  .product-img { width:100%; height:160px; object-fit:cover; background:#f0f0f0; display:flex; align-items:center; justify-content:center; font-size:48px; border-radius:4px; margin-bottom:10px; }
+  .product-name { font-size:14px; font-weight:500; margin-bottom:4px; line-height:1.3; }
+  .product-price { font-size:18px; font-weight:600; color:#388e3c; }
+  .product-mrp { font-size:12px; color:#878787; text-decoration:line-through; margin-left:6px; }
+  .product-disc { font-size:12px; color:#388e3c; font-weight:500; }
+  .add-btn { width:100%; margin-top:10px; background:#ff9f00; border:none; padding:9px; border-radius:3px; font-size:13px; font-weight:600; cursor:pointer; color:#fff; }
+  .add-btn:hover { background:#f09000; }
+
+  /* ── DataSentinel panel ── */
+  .ds-panel { background:#0a0e1a; border-radius:4px; color:#e2e8f0; height:fit-content; max-height:90vh; overflow:hidden; display:flex; flex-direction:column; }
+  .ds-hdr { padding:12px 14px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; }
+  .ds-title { font-size:12px; font-weight:600; color:#4f8ef7; font-family:monospace; }
+  .ds-live { display:flex; align-items:center; gap:5px; font-size:10px; color:#10d98a; }
+  .ds-dot { width:5px; height:5px; border-radius:50%; background:#10d98a; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .ds-stats { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:rgba(255,255,255,0.05); }
+  .ds-stat { padding:10px 14px; background:#0a0e1a; }
+  .ds-stat-label { font-size:9px; color:#64748b; font-family:monospace; text-transform:uppercase; }
+  .ds-stat-val { font-size:20px; font-weight:600; font-family:monospace; }
+  .ds-feed { flex:1; overflow-y:auto; padding:8px 0; max-height:500px; }
+  .ds-feed::-webkit-scrollbar { width:3px; }
+  .ds-feed::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.1); }
+  .ds-item { padding:8px 14px; border-bottom:1px solid rgba(255,255,255,0.04); animation:slideIn .3s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+  .ds-item-hdr { display:flex; align-items:center; gap:6px; margin-bottom:3px; }
+  .ds-sev { font-size:9px; font-weight:600; padding:1px 5px; border-radius:3px; font-family:monospace; }
+  .sev-CRITICAL { background:rgba(239,68,68,.2); color:#ff6b6b; }
+  .sev-HIGH     { background:rgba(245,158,11,.2); color:#f59e0b; }
+  .sev-MEDIUM   { background:rgba(79,142,247,.2); color:#4f8ef7; }
+  .sev-COMPLIANT{ background:rgba(16,217,138,.15); color:#10d98a; }
+  .ds-flow { font-size:10px; color:#e2e8f0; font-family:monospace; }
+  .ds-reg { font-size:9px; color:#64748b; line-height:1.5; }
+  .ds-gdpr { color:rgba(99,102,241,.8); }
+  .ds-dpdp { color:rgba(168,85,247,.8); }
+  .ds-empty { padding:20px 14px; font-size:11px; color:#3d4d61; font-family:monospace; text-align:center; }
+
+  /* ── Checkout modal ── */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:100; align-items:center; justify-content:center; }
+  .modal-overlay.show { display:flex; }
+  .modal { background:#fff; border-radius:8px; width:520px; max-height:90vh; overflow-y:auto; }
+  .modal-hdr { padding:16px 20px; border-bottom:1px solid #e0e0e0; display:flex; justify-content:space-between; align-items:center; }
+  .modal-hdr h2 { font-size:16px; }
+  .modal-close { background:none; border:none; font-size:20px; cursor:pointer; color:#666; }
+  .modal-body { padding:20px; }
+  .form-section { margin-bottom:16px; }
+  .form-section h3 { font-size:13px; font-weight:600; color:#878787; text-transform:uppercase; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid #f0f0f0; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .form-group { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
+  .form-group label { font-size:12px; color:#878787; font-weight:500; }
+  .form-group input, .form-group select { padding:9px 11px; border:1px solid #d0d0d0; border-radius:3px; font-size:13px; outline:none; }
+  .form-group input:focus { border-color:#2874f0; }
+  .place-btn { width:100%; background:#fb641b; color:#fff; border:none; padding:13px; border-radius:4px; font-size:15px; font-weight:600; cursor:pointer; margin-top:8px; }
+  .place-btn:hover { background:#e55a16; }
+  .place-btn:disabled { background:#ccc; cursor:not-allowed; }
+
+  /* ── Activity log ── */
+  .activity { background:#fff; border:1px solid #e0e0e0; border-radius:4px; margin-top:14px; grid-column:1/-1; }
+  .activity-hdr { padding:12px 16px; border-bottom:1px solid #e0e0e0; display:flex; align-items:center; justify-content:space-between; }
+  .activity-hdr h3 { font-size:14px; font-weight:600; }
+  .activity-log { padding:12px 16px; max-height:160px; overflow-y:auto; font-family:monospace; font-size:11px; }
+  .log-line { padding:3px 0; border-bottom:1px solid #f5f5f5; display:flex; gap:10px; }
+  .log-time { color:#999; white-space:nowrap; }
+  .log-ok   { color:#388e3c; }
+  .log-warn { color:#f57c00; }
+  .log-crit { color:#c62828; }
+  .log-info { color:#1565c0; }
+
+  /* ── Success screen ── */
+  .success-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:200; align-items:center; justify-content:center; }
+  .success-overlay.show { display:flex; }
+  .success-box { background:#fff; border-radius:8px; padding:32px; text-align:center; max-width:380px; }
+  .success-icon { font-size:52px; margin-bottom:12px; }
+  .success-box h2 { font-size:20px; font-weight:600; margin-bottom:6px; }
+  .success-box p { font-size:13px; color:#666; margin-bottom:4px; }
+  .order-id { font-family:monospace; font-size:12px; color:#2874f0; margin:8px 0 16px; }
+  .success-close { background:#2874f0; color:#fff; border:none; padding:10px 24px; border-radius:4px; cursor:pointer; font-size:14px; }
+
+  /* ── KYC modal ── */
+  .kyc-badge { display:inline-block; background:#e8f5e9; color:#388e3c; font-size:10px; padding:2px 8px; border-radius:10px; margin-left:6px; font-weight:500; }
+  .viol-badge { display:inline-block; background:#ffebee; color:#c62828; font-size:10px; padding:2px 8px; border-radius:10px; margin-left:6px; font-weight:500; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-logo">🛍️ ShopIndia</div>
+  <div style="flex:1;margin:0 20px"><input style="width:100%;padding:9px 14px;border:none;border-radius:3px;font-size:14px" placeholder="Search products, brands..."/></div>
+  <div class="topbar-right">
+    <span>📍 Gandhinagar</span>
+    <span id="cart-count" style="cursor:pointer" onclick="openCheckout()">🛒 Cart (0)</span>
+    <button class="cart-btn" onclick="openCheckout()">Checkout</button>
+    <button class="cart-btn" style="background:#388e3c" onclick="openKYC()">KYC Verify</button>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <h3>Filter by Category</h3>
+    <div class="filter-item"><input type="checkbox" checked> Electronics</div>
+    <div class="filter-item"><input type="checkbox" checked> Clothing</div>
+    <div class="filter-item"><input type="checkbox" checked> Health</div>
+    <div class="filter-item"><input type="checkbox" checked> Books</div>
+    <div style="margin-top:14px"><h3>Price Range</h3></div>
+    <div class="filter-item"><input type="radio" name="price" checked> Under ₹500</div>
+    <div class="filter-item"><input type="radio" name="price"> ₹500 – ₹2000</div>
+    <div class="filter-item"><input type="radio" name="price"> Above ₹2000</div>
+    <div style="margin-top:14px"><h3>Actions</h3></div>
+    <button onclick="triggerSearch()" style="width:100%;background:#2874f0;color:#fff;border:none;padding:8px;border-radius:3px;cursor:pointer;font-size:12px;margin-bottom:6px">🔍 Search Products</button>
+    <button onclick="triggerRecommendations()" style="width:100%;background:#ff9f00;color:#fff;border:none;padding:8px;border-radius:3px;cursor:pointer;font-size:12px;margin-bottom:6px">✨ Get Recommendations</button>
+    <button onclick="triggerAd()" style="width:100%;background:#9c27b0;color:#fff;border:none;padding:8px;border-radius:3px;cursor:pointer;font-size:12px">📡 Load Ads</button>
+  </div>
+
+  <!-- PRODUCTS -->
+  <div>
+    <div style="background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#666">
+      Showing <b>12 products</b> · Each product click triggers a real microservice call intercepted by DataSentinel
+    </div>
+    <div class="products-grid" id="products-grid"></div>
+  </div>
+
+  <!-- DATASENTINEL LIVE PANEL -->
+  <div>
+    <div class="ds-panel">
+      <div class="ds-hdr">
+        <span class="ds-title">⬡ DataSentinel Live</span>
+        <div class="ds-live"><div class="ds-dot"></div>MONITORING</div>
+      </div>
+      <div style="padding:4px 14px;border-bottom:1px solid rgba(255,255,255,0.05);font-size:9px;font-family:monospace" id="api-indicator">
+        <span style="color:#64748b">● Connecting to backend...</span>
+      </div>
+      <div class="ds-stats">
+        <div class="ds-stat"><div class="ds-stat-label">Flows</div><div class="ds-stat-val" id="stat-flows" style="color:#4f8ef7">0</div></div>
+        <div class="ds-stat"><div class="ds-stat-label">Violations</div><div class="ds-stat-val" id="stat-viols" style="color:#ef4444">0</div></div>
+        <div class="ds-stat"><div class="ds-stat-label">Critical</div><div class="ds-stat-val" id="stat-crit" style="color:#ff6b6b">0</div></div>
+        <div class="ds-stat"><div class="ds-stat-label">Vendors</div><div class="ds-stat-val" id="stat-vendors" style="color:#10d98a">0</div></div>
+      </div>
+      <div class="ds-feed" id="ds-feed">
+        <div class="ds-empty">Perform any action on the left →<br/>violations appear here in real time</div>
+      </div>
+    </div>
+    <div style="margin-top:8px;display:flex;gap:6px">
+      <button onclick="window.open('http://localhost:8000/docs','_blank')" style="flex:1;background:#1e293b;color:#4f8ef7;border:1px solid #334155;padding:8px;border-radius:4px;font-size:11px;cursor:pointer;font-family:monospace">API Docs ↗</button>
+      <button onclick="(async()=>{const btn=this;btn.textContent='Generating…';btn.disabled=true;try{const r=await fetch('http://localhost:8000/api/report/pdf');if(!r.ok)throw new Error(r.status);const b=await r.blob();const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='DataSentinel_DBOM_'+new Date().toISOString().slice(0,10)+'.pdf';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);btn.textContent='✅ Downloaded!';}catch(e){btn.textContent='❌ Failed — backend running?';}setTimeout(()=>{btn.textContent='PDF Report ↗';btn.disabled=false;},4000);})()" style="flex:1;background:#1e293b;color:#10d98a;border:1px solid #334155;padding:8px;border-radius:4px;font-size:11px;cursor:pointer;font-family:monospace">PDF Report ↗</button>
+    </div>
+  </div>
+</div>
+
+<!-- ACTIVITY LOG -->
+<div class="layout" style="padding-top:0">
+  <div class="activity" style="grid-column:1/-1">
+    <div class="activity-hdr">
+      <h3>📋 Live Activity Log — What DataSentinel is detecting</h3>
+      <button onclick="clearLog()" style="font-size:11px;background:none;border:1px solid #e0e0e0;padding:4px 10px;border-radius:3px;cursor:pointer">Clear</button>
+    </div>
+    <div class="activity-log" id="activity-log">
+      <div class="log-line"><span class="log-time">--:--:--</span><span class="log-info">DataSentinel ready. Click any product, checkout, search, or KYC to trigger real microservice calls.</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKOUT MODAL -->
+<div class="modal-overlay" id="checkout-modal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h2>🛒 Secure Checkout</h2>
+      <button class="modal-close" onclick="closeCheckout()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-section">
+        <h3>Delivery Address</h3>
+        <div class="form-row">
+          <div class="form-group"><label>Full Name</label><input id="f-name" value="Priya Sharma"/></div>
+          <div class="form-group"><label>Phone</label><input id="f-phone" value="+919876543210"/></div>
+        </div>
+        <div class="form-group"><label>Email</label><input id="f-email" value="priya.sharma@gmail.com"/></div>
+        <div class="form-group"><label>Address</label><input id="f-addr" value="123 MG Road, Bengaluru, Karnataka 560001"/></div>
+        <div class="form-row">
+          <div class="form-group"><label>City</label><input value="Bengaluru"/></div>
+          <div class="form-group"><label>PIN Code</label><input value="560001"/></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <h3>Payment Details <span class="viol-badge">DataSentinel watching</span></h3>
+        <div class="form-group"><label>Card Number</label><input id="f-card" value="4111 1111 1111 1111" maxlength="19"/></div>
+        <div class="form-row">
+          <div class="form-group"><label>Expiry</label><input value="12/27"/></div>
+          <div class="form-group"><label>CVV</label><input value="123" type="password"/></div>
+        </div>
+        <div class="form-group"><label>Card Holder Name</label><input value="PRIYA SHARMA"/></div>
+      </div>
+      <div class="form-section">
+        <h3>Order Summary</h3>
+        <div id="order-summary" style="font-size:13px;color:#666;line-height:1.8"></div>
+      </div>
+      <button class="place-btn" id="place-btn" onclick="placeOrder()">
+        Place Order — ₹<span id="total-price">0</span>
+      </button>
+      <p style="font-size:11px;color:#999;text-align:center;margin-top:8px">
+        ⚠️ This checkout triggers real DataSentinel PII detection on payment data
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- KYC MODAL -->
+<div class="modal-overlay" id="kyc-modal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h2>🪪 KYC Verification <span class="kyc-badge">DPDP Sec.7(b) Legal Obligation</span></h2>
+      <button class="modal-close" onclick="document.getElementById('kyc-modal').classList.remove('show')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:#e8f5e9;border-radius:4px;padding:10px 12px;font-size:12px;margin-bottom:14px;color:#388e3c">
+        ✓ KYC to kyc.shopindia.fake is AUTHORIZED under your policy (AF016). DataSentinel will mark this as COMPLIANT.
+      </div>
+      <div class="form-group"><label>Aadhaar Number <span class="kyc-badge">Govt API — Authorized</span></label><input id="k-aadhaar" value="2345 6789 0123"/></div>
+      <div class="form-group"><label>PAN Card <span class="kyc-badge">Authorized</span></label><input id="k-pan" value="ABCDE1234F"/></div>
+      <div class="form-group"><label>Full Name</label><input id="k-name" value="Priya Sharma"/></div>
+      <div class="form-group"><label>Date of Birth</label><input type="date" id="k-dob" value="1995-06-15"/></div>
+      <div class="form-group"><label>Email</label><input id="k-email" value="priya.sharma@gmail.com"/></div>
+      <button onclick="submitKYC()" style="width:100%;background:#388e3c;color:#fff;border:none;padding:12px;border-radius:4px;font-size:14px;cursor:pointer;font-weight:600">
+        Submit KYC — Send to kyc.shopindia.fake
+      </button>
+      <div style="margin-top:10px;background:#fff3e0;border-radius:4px;padding:10px 12px;font-size:11px;color:#e65100">
+        ⚠️ DataSentinel also detects unauthorized Aadhaar leak — click below to simulate
+      </div>
+      <button onclick="submitKYCViolation()" style="width:100%;background:#c62828;color:#fff;border:none;padding:10px;border-radius:4px;font-size:13px;cursor:pointer;margin-top:8px">
+        Simulate Aadhaar Leak → kyc.shopindia.fake (VIOLATION)
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SUCCESS -->
+<div class="success-overlay" id="success-overlay">
+  <div class="success-box">
+    <div class="success-icon">✅</div>
+    <h2>Order Placed Successfully!</h2>
+    <p>Your order has been confirmed.</p>
+    <div class="order-id" id="success-order-id"></div>
+    <p style="font-size:12px;color:#c62828;font-weight:500">⚠️ DataSentinel detected violations in this checkout flow</p>
+    <p style="font-size:11px;color:#999;margin-top:4px">Check the DataSentinel panel →</p>
+    <button class="success-close" onclick="document.getElementById('success-overlay').classList.remove('show')" style="margin-top:16px">View Violations</button>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────
+const API    = 'http://localhost:8000';   // DataSentinel FastAPI backend
+const PROXY  = 'http://127.0.0.1:8080';  // mitmproxy (for X-Service-Name tagging)
+let cart = [];
+let ws   = null;
+
+// ── USER SESSION — generated fresh on every page load ───────────────
+// All PII that flows to vendors comes from HERE, not hardcoded values
+const INDIAN_NAMES  = ['Priya Sharma','Rahul Verma','Sneha Patel','Arjun Mehta',
+  'Kavya Reddy','Rohit Gupta','Meera Iyer','Aditya Singh','Pooja Nair','Vikram Joshi',
+  'Divya Krishnan','Sanjay Yadav','Ananya Bose','Karan Malhotra','Riya Desai'];
+const EMAIL_DOMAINS = ['gmail.com','yahoo.in','outlook.com','hotmail.com','rediffmail.com'];
+function pick(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function randDigits(n){ return Array.from({length:n},()=>randInt(0,9)).join(''); }
+
+const SESSION = (() => {
+  const name    = pick(INDIAN_NAMES);
+  const first   = name.split(' ')[0].toLowerCase();
+  const last    = name.split(' ')[1].toLowerCase();
+  const domain  = pick(EMAIL_DOMAINS);
+  const email   = `${first}.${last}${randInt(10,99)}@${domain}`;
+  const phone   = `+91-${randInt(7,9)}${randDigits(4)}-${randDigits(5)}`;
+  const userId  = `usr_${randDigits(4)}`;
+  const deviceId= `dev_${randInt(100,999)}_${randInt(1000,9999)}`;
+  const ipOctet = `${randInt(100,220)}.${randInt(1,255)}.${randInt(1,255)}.${randInt(1,255)}`;
+  const aadhaar = `${randInt(2,9)}${randDigits(3)}-${randDigits(4)}-${randDigits(4)}`;
+  const pan     = `${String.fromCharCode(randInt(65,90))}${String.fromCharCode(randInt(65,90))}${String.fromCharCode(randInt(65,90))}${String.fromCharCode(randInt(65,90))}${String.fromCharCode(randInt(65,90))}${randDigits(4)}${String.fromCharCode(randInt(65,90))}`;
+  const lat     = (randInt(1000,3500)/100).toFixed(4);
+  const lng     = (randInt(7000,9500)/100).toFixed(4);
+  const age     = randInt(18, 55);
+  const dob     = `${1970+randInt(0,35)}-${String(randInt(1,12)).padStart(2,'0')}-${String(randInt(1,28)).padStart(2,'0')}`;
+  const session = `sess_${randDigits(8)}`;
+  return { name, email, phone, userId, deviceId, ipOctet, aadhaar, pan, lat, lng, age, dob, session };
+})();
+
+// Show session info in the DataSentinel panel so it's visible
+window.addEventListener('load', () => {
+  const badge = document.getElementById('api-indicator');
+  if (badge) {
+    const info = document.createElement('div');
+    info.style.cssText = 'font-size:9px;color:#64748b;font-family:monospace;margin-top:4px;line-height:1.6';
+    info.innerHTML = `👤 ${SESSION.name}<br>📧 ${SESSION.email}<br>📱 ${SESSION.phone}<br>🆔 ${SESSION.userId} · ${SESSION.deviceId}`;
+    badge.parentNode.insertBefore(info, badge.nextSibling);
+  }
+});
+
+// ── API status indicator ─────────────────────────────────────────────
+async function checkAPIStatus() {
+  try {
+    const r = await fetch(`${API}/api/stats`, { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      const stats = await r.json();
+      document.getElementById('stat-flows').textContent   = stats.total_flows;
+      document.getElementById('stat-viols').textContent   = stats.total_violations;
+      document.getElementById('stat-crit').textContent    = stats.critical_violations;
+      document.getElementById('stat-vendors').textContent = stats.total_vendors;
+      document.getElementById('api-indicator').innerHTML =
+        '<span style="color:#10d98a">● BACKEND CONNECTED</span>';
+      connectWebSocket();
+    }
+  } catch(e) {
+    document.getElementById('api-indicator').innerHTML =
+      '<span style="color:#f59e0b">● BACKEND OFFLINE — using in-browser engine</span>';
+  }
+}
+
+// ── WebSocket for live updates from dashboard ─────────────────────────
+function connectWebSocket() {
+  if (ws && ws.readyState === WebSocket.OPEN) return;
+  try {
+    ws = new WebSocket('ws://localhost:8000/ws/violations');
+    ws.onopen  = () => log('info', 'WebSocket connected — live sync active');
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'stats' && msg.data) {
+        document.getElementById('stat-flows').textContent   = msg.data.total_flows;
+        document.getElementById('stat-viols').textContent   = msg.data.total_violations;
+        document.getElementById('stat-crit').textContent    = msg.data.critical_violations;
+        document.getElementById('stat-vendors').textContent = msg.data.total_vendors;
+      }
+    };
+    ws.onclose = () => setTimeout(connectWebSocket, 3000);
+    ws.onerror = () => {};
+  } catch(e) {}
+}
+
+// Check API on load + every 10 seconds
+window.addEventListener('load', () => {
+  checkAPIStatus();
+  setInterval(checkAPIStatus, 10000);
+});
+let flows = 0, viols = 0, crits = 0, vendors = new Set();
+
+// ── PRODUCTS ────────────────────────────────────────────────────────
+const PRODUCTS = [
+  { id:1,  name:'Samsung Galaxy S24 Ultra',          emoji:'📱', price:79999,  mrp:89999,  cat:'Electronics', pii:['EMAIL','BEHAVIORAL'] },
+  { id:2,  name:'Apple iPhone 15 Pro',               emoji:'📱', price:129999, mrp:134900, cat:'Electronics', pii:['EMAIL','DEVICE_ID'] },
+  { id:3,  name:'Blood Pressure Monitor — Omron',    emoji:'💊', price:2499,   mrp:3499,   cat:'Health',      pii:['HEALTH_DATA','EMAIL'] },
+  { id:4,  name:'Diabetes Care Kit',                 emoji:'🩺', price:1899,   mrp:2499,   cat:'Health',      pii:['HEALTH_DATA','LOCATION'] },
+  { id:5,  name:'Men\'s Running Shoes — Nike',       emoji:'👟', price:4999,   mrp:7999,   cat:'Clothing',    pii:['EMAIL','BEHAVIORAL'] },
+  { id:6,  name:'Women\'s Ethnic Saree',             emoji:'👗', price:1299,   mrp:2499,   cat:'Clothing',    pii:['EMAIL','LOCATION'] },
+  { id:7,  name:'Data Structures — CLRS Book',       emoji:'📚', price:899,    mrp:1299,   cat:'Books',       pii:['USER_ID','BEHAVIORAL'] },
+  { id:8,  name:'Python Machine Learning Book',      emoji:'📖', price:699,    mrp:999,    cat:'Books',       pii:['USER_ID'] },
+  { id:9,  name:'OnePlus 12 5G',                     emoji:'📱', price:64999,  mrp:69999,  cat:'Electronics', pii:['EMAIL','DEVICE_ID'] },
+  { id:10, name:'Insulin Pen — BD Ultra-Fine',       emoji:'💉', price:3299,   mrp:4499,   cat:'Health',      pii:['HEALTH_DATA','NATIONAL_ID'] },
+  { id:11, name:'Yoga Mat — Premium',                emoji:'🧘', price:799,    mrp:1299,   cat:'Clothing',    pii:['LOCATION','BEHAVIORAL'] },
+  { id:12, name:'NCERT Class 12 Physics',            emoji:'📐', price:299,    mrp:399,    cat:'Books',       pii:['USER_ID'] },
+];
+
+// Render products
+document.getElementById('products-grid').innerHTML = PRODUCTS.map(p => `
+  <div class="product-card" onclick="viewProduct(${p.id})">
+    <div class="product-img">${p.emoji}</div>
+    <div class="product-name">${p.name}</div>
+    <div style="margin-top:4px">
+      <span class="product-price">₹${p.price.toLocaleString()}</span>
+      <span class="product-mrp">₹${p.mrp.toLocaleString()}</span>
+      <span class="product-disc">${Math.round((1-p.price/p.mrp)*100)}% off</span>
+    </div>
+    <div style="font-size:10px;color:#999;margin-top:4px">${p.cat} · PII: ${p.pii.join(', ')}</div>
+    <button class="add-btn" onclick="event.stopPropagation();addToCart(${p.id})">Add to Cart</button>
+  </div>
+`).join('');
+
+// ── PIPELINE ────────────────────────────────────────────────────────
+// This is the core function — sends a flow through DataSentinel
+// Tries real backend first, falls back to in-browser simulation
+async function runFlow(src, dst, payload, label) {
+  flows++;
+  updateStats();
+  log('info', `[${src}] → ${dst} | ${label}`);
+
+  // ── Also fire the real HTTP request to the fake vendor through mitmproxy ──
+  // This is what makes proxy.py see real service names (not "unknown-service")
+  // The request goes: Browser → mitmproxy:8080 → fake_vendors.py:9001
+  // proxy.py reads X-Service-Name header → stores correct src_service
+  try {
+    fetch(`http://${dst}:9001/flow`, {
+      method: 'POST',
+      headers: {
+        'Content-Type':   'application/json',
+        'X-Service-Name': src,   // ← this is what proxy.py reads
+      },
+      body: JSON.stringify(payload),
+      // Note: fetch from browser cannot use a proxy directly.
+      // With SwitchyOmega active, Chrome routes ALL requests through mitmproxy.
+      // So this request automatically goes through port 8080.
+    }).catch(()=>{});  // silence CORS/connection errors — mitmproxy sees it anyway
+  } catch(e) {}
+
+  try {
+    // Call real FastAPI /api/flow with exact payload
+    const r = await fetch(`${API}/api/flow`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ src_service: src, dst_host: dst, payload: payload }),
+      signal: AbortSignal.timeout(3000)
+    });
+
+    if (r.ok) {
+      const data = await r.json();
+
+      // Show real violations from Python backend
+      if (data.violations && data.violations.length > 0) {
+        data.violations.forEach(v => {
+          if (v.severity === 'CRITICAL') crits++;
+          viols++;
+          addToFeed(
+            v.severity,
+            v.src_service || src,
+            v.dst_vendor  || dst,
+            v.pii_categories || [],
+            v.gdpr_article   || '',
+            v.dpdp_section   || ''
+          );
+        });
+      } else {
+        // Compliant flow
+        addToFeed('COMPLIANT', src, dst, data.pii_detected || [], '', '');
+      }
+
+      vendors.add(dst);
+      // Update stats from real backend response
+      if (data.stats) {
+        document.getElementById('stat-flows').textContent   = data.stats.total_flows;
+        document.getElementById('stat-viols').textContent   = data.stats.total_violations;
+        document.getElementById('stat-crit').textContent    = data.stats.critical_violations;
+        document.getElementById('stat-vendors').textContent = data.stats.total_vendors;
+      } else {
+        updateStats();
+      }
+      return; // Done — backend handled it
+    }
+  } catch(e) {
+    // Backend offline — fall back to in-browser engine
+    log('warn', `Backend offline — using in-browser engine (${e.message})`);
+  }
+
+  // Fallback: in-browser PII+policy engine
+  inBrowserPipeline(src, dst, payload, label);
+}
+
+// In-browser PII + policy engine (works without backend)
+const POLICY = {
+  'frontend|auth0.com':            ['EMAIL','USER_ID'],
+  'frontend|analytics.shopindia.fake':         ['USER_ID','BEHAVIORAL','DEVICE_ID'],
+  'checkoutservice|payments.shopindia.fake':    ['FINANCIAL_DATA','EMAIL'],
+  'adservice|tracking.shopindia.fake':          ['DEVICE_ID','BEHAVIORAL'],
+  'emailservice|email.shopindia.fake':          ['EMAIL'],
+  'notificationservice|email.shopindia.fake':   ['EMAIL'],
+  'checkoutservice|crm.shopindia.fake':         ['EMAIL','PHONE'],
+  'recommendationservice|crm.shopindia.fake':   ['EMAIL','PHONE'],
+  'searchservice|search.shopindia.fake':        ['USER_ID','BEHAVIORAL'],
+  'adservice|ads.shopindia.fake':               ['DEVICE_ID','BEHAVIORAL'],
+  'frontend|support.shopindia.fake':            ['EMAIL','PHONE'],
+  'checkoutservice|kyc.shopindia.fake':         ['NATIONAL_ID'],
+  'kycservice|kyc.shopindia.fake':              ['NATIONAL_ID','EMAIL','PHONE'],
+  'recommendationservice|analytics.shopindia.fake': ['USER_ID','BEHAVIORAL'],
+  'paymentservice|payments.shopindia.fake':     ['FINANCIAL_DATA','EMAIL','PHONE'],
+};
+
+const REGULATION = {
+  EMAIL:          { gdpr:'GDPR Art.5(1)(c) — Data minimisation',    dpdp:'DPDP Sec.6(4) — Consent for necessary data', sev:'HIGH' },
+  PHONE:          { gdpr:'GDPR Art.5(1)(c) — Data minimisation',    dpdp:'DPDP Sec.6(4) — Consent for necessary data', sev:'HIGH' },
+  FINANCIAL_DATA: { gdpr:'GDPR Art.5(1)(c) — Financial data',       dpdp:'DPDP Sec.2(t) + RBI Guidelines',            sev:'HIGH' },
+  HEALTH_DATA:    { gdpr:'GDPR Art.9 — Special Category Data',       dpdp:'DPDP Sec.9 — Sensitive data protection',    sev:'CRITICAL' },
+  NATIONAL_ID:    { gdpr:'GDPR Art.87 — National ID numbers',        dpdp:'DPDP Sec.2(t) — Aadhaar/PAN India PII',    sev:'CRITICAL' },
+  LOCATION:       { gdpr:'GDPR Art.5(1)(b) — Purpose limitation',    dpdp:'DPDP Sec.5 — Purpose limitation',           sev:'MEDIUM' },
+  BEHAVIORAL:     { gdpr:'GDPR Art.4(4) — Profiling data',           dpdp:'DPDP Sec.5 — Purpose limitation',           sev:'MEDIUM' },
+  DEVICE_ID:      { gdpr:'GDPR Art.4(1) — Online identifier',        dpdp:'DPDP Sec.2(t) — Personal data',             sev:'MEDIUM' },
+  USER_ID:        { gdpr:'GDPR Art.4(1) — Personal data',            dpdp:'DPDP Sec.2(t) — Personal data',             sev:'MEDIUM' },
+};
+
+function inBrowserPipeline(src, dst, payload, label) {
+  // Classify PII
+  const detected = [];
+  const text = JSON.stringify(payload).toLowerCase();
+  if (text.includes('@') || text.includes('email')) detected.push('EMAIL');
+  if (text.includes('phone') || text.includes('+91')) detected.push('PHONE');
+  if (text.includes('card') || text.includes('4111') || text.includes('5500')) detected.push('FINANCIAL_DATA');
+  if (text.includes('health') || text.includes('blood') || text.includes('diabet') || text.includes('insulin') || text.includes('bp ') || text.includes('pressure')) detected.push('HEALTH_DATA');
+  if (text.includes('aadhaar') || text.includes('2345') || text.includes('pan')) detected.push('NATIONAL_ID');
+  if (text.includes('lat') || text.includes('location') || text.includes('address')) detected.push('LOCATION');
+  if (text.includes('search') || text.includes('history') || text.includes('browsing') || text.includes('query')) detected.push('BEHAVIORAL');
+  if (text.includes('device') || text.includes('ip_')) detected.push('DEVICE_ID');
+  if (text.includes('user_id') || text.includes('session')) detected.push('USER_ID');
+
+  if (!detected.length) {
+    addToFeed('COMPLIANT', src, dst, [], '', '');
+    vendors.add(dst);
+    updateStats();
+    return;
+  }
+
+  // Check policy
+  const key = `${src}|${dst}`;
+  const allowed = POLICY[key] || [];
+
+  if (allowed.length === 0) {
+    // Vendor not authorized at all
+    detected.forEach(cat => {
+      const reg = REGULATION[cat] || REGULATION.EMAIL;
+      if (reg.sev === 'CRITICAL') crits++;
+      viols++;
+      addToFeed(reg.sev, src, dst, [cat], reg.gdpr, reg.dpdp);
+    });
+  } else {
+    // Vendor authorized — check each field
+    const unauthorized = detected.filter(c => !allowed.includes(c));
+    if (!unauthorized.length) {
+      addToFeed('COMPLIANT', src, dst, detected, '', '');
+    } else {
+      unauthorized.forEach(cat => {
+        const reg = REGULATION[cat] || REGULATION.EMAIL;
+        if (reg.sev === 'CRITICAL') crits++;
+        viols++;
+        addToFeed(reg.sev, src, dst, [cat], reg.gdpr, reg.dpdp);
+      });
+    }
+  }
+  vendors.add(dst);
+  updateStats();
+}
+
+// ── FEED ────────────────────────────────────────────────────────────
+function addToFeed(sev, src, dst, cats, gdpr, dpdp) {
+  const feed = document.getElementById('ds-feed');
+  const empty = feed.querySelector('.ds-empty');
+  if (empty) empty.remove();
+
+  const div = document.createElement('div');
+  div.className = 'ds-item';
+  const t = new Date().toTimeString().slice(0,8);
+  if (sev === 'COMPLIANT') {
+    div.innerHTML = `
+      <div class="ds-item-hdr"><span class="ds-sev sev-COMPLIANT">✓ OK</span><span class="ds-flow">${src} → ${dst}</span></div>
+      <div class="ds-reg" style="color:#10d98a">Compliant — all fields authorized</div>`;
+    log('ok', `✓ COMPLIANT | ${src} → ${dst}`);
+  } else {
+    div.innerHTML = `
+      <div class="ds-item-hdr"><span class="ds-sev sev-${sev}">${sev}</span><span class="ds-flow">${src} → ${dst} [${cats.join(',')}]</span></div>
+      <div class="ds-reg"><span class="ds-gdpr">${gdpr}</span></div>
+      <div class="ds-reg"><span class="ds-dpdp">${dpdp}</span></div>`;
+    const cls = sev === 'CRITICAL' ? 'crit' : 'warn';
+    log(cls, `⚠ ${sev} | ${src} → ${dst} | ${cats.join(',')} | ${gdpr.slice(0,50)}`);
+  }
+  feed.insertBefore(div, feed.firstChild);
+}
+
+function updateStats() {
+  document.getElementById('stat-flows').textContent = flows;
+  document.getElementById('stat-viols').textContent = viols;
+  document.getElementById('stat-crit').textContent = crits;
+  document.getElementById('stat-vendors').textContent = vendors.size;
+}
+
+// ── LOGGER ──────────────────────────────────────────────────────────
+function log(type, msg) {
+  const logEl = document.getElementById('activity-log');
+  const t = new Date().toTimeString().slice(0,8);
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-time">${t}</span><span class="log-${type}">${msg}</span>`;
+  logEl.insertBefore(div, logEl.firstChild);
+}
+function clearLog() { document.getElementById('activity-log').innerHTML = ''; }
+
+// ── USER ACTIONS — each triggers a real pipeline flow ───────────────
+
+// View product → recommendation service tracks behavior → leaks to Segment
+function viewProduct(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  log('info', `Product viewed: ${p.name}`);
+
+  // Recommendation service leaks email + user_id to analytics (violation)
+  runFlow('recommendationservice', 'analytics.shopindia.fake', {
+    email:          SESSION.email,          // PII: EMAIL  ← VIOLATION
+    user_id:        SESSION.userId,
+    product_viewed: p.name,
+    category:       p.cat,
+    browsing_history: ['electronics', p.cat.toLowerCase()],
+    session_id:     SESSION.session,
+  }, `Product view tracking — ${p.name}`);
+
+  // Health products leak health_data + location (extra CRITICAL violation)
+  if (p.cat === 'Health') {
+    setTimeout(() => {
+      runFlow('frontend', 'analytics.shopindia.fake', {
+        user_id:      SESSION.userId,
+        search_query: p.name,
+        health_tag:   'chronic_condition',  // PII: HEALTH_DATA ← VIOLATION
+        page:         `/product/${id}`,
+        latitude:     SESSION.lat,          // PII: LOCATION ← VIOLATION
+        longitude:    SESSION.lng,
+      }, `Health product view — HEALTH_DATA + LOCATION leak`);
+    }, 800);
+  }
+}
+
+// Add to cart
+function addToCart(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  cart.push(p);
+  document.getElementById('cart-count').textContent = `🛒 Cart (${cart.length})`;
+  log('info', `Added to cart: ${p.name} — ₹${p.price.toLocaleString()}`);
+
+  // Ad tracking leaks device_id + age + location (violations)
+  runFlow('adservice', 'tracking.shopindia.fake', {
+    device_id:  SESSION.deviceId,
+    ip_address: SESSION.ipOctet,    // PII: DEVICE_ID ← VIOLATION
+    product_id: id,
+    latitude:   SESSION.lat,        // PII: LOCATION  ← VIOLATION
+    longitude:  SESSION.lng,
+    age:        SESSION.age,        // PII: AGE       ← VIOLATION
+    event:      'add_to_cart',
+  }, `Ad tracking — add to cart`);
+}
+
+// Checkout → full checkout pipeline
+function openCheckout() {
+  if (cart.length === 0) {
+    alert('Add some products to cart first!');
+    return;
+  }
+  const total = cart.reduce((s, p) => s + p.price, 0);
+  document.getElementById('total-price').textContent = total.toLocaleString();
+  document.getElementById('order-summary').innerHTML = cart.map(p =>
+    `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f5f5f5">
+      <span>${p.emoji} ${p.name}</span><span>₹${p.price.toLocaleString()}</span>
+    </div>`
+  ).join('') + `<div style="display:flex;justify-content:space-between;padding:8px 0;font-weight:600;font-size:15px">
+    <span>Total</span><span>₹${total.toLocaleString()}</span></div>`;
+  document.getElementById('checkout-modal').classList.add('show');
+}
+function closeCheckout() { document.getElementById('checkout-modal').classList.remove('show'); }
+
+async function placeOrder() {
+  const btn = document.getElementById('place-btn');
+  btn.disabled = true;
+  btn.textContent = 'Processing...';
+
+  const email = document.getElementById('f-email').value;
+  const phone = document.getElementById('f-phone').value;
+  const card  = document.getElementById('f-card').value;
+  const total = cart.reduce((s,p) => s+p.price, 0);
+
+  log('info', '=== ORDER PLACED — DataSentinel intercepting all payment flows ===');
+
+  // Flow 1: Checkout → Analytics (VIOLATION — card_number should NOT go here)
+  await runFlow('checkoutservice', 'analytics.shopindia.fake', {
+    email:       email || SESSION.email,
+    event:       'checkout_completed',
+    amount:      total,
+    card_number: card || SESSION.deviceId,  // PII: FINANCIAL_DATA ← VIOLATION
+    session_id:  SESSION.session,
+    user_id:     SESSION.userId,
+  }, 'Analytics tracking — checkout event (card leak)');
+
+  await new Promise(r=>setTimeout(r,600));
+
+  // Flow 2: Payment → Payments vendor (COMPLIANT — email + card authorized)
+  await runFlow('paymentservice', 'payments.shopindia.fake', {
+    email:      email || SESSION.email,
+    amount:     total,
+    card_number: card || '4111-1111-1111-1111',
+    phone:      phone || SESSION.phone,
+    currency:   'INR',
+  }, 'Payment processing (COMPLIANT)');
+
+  await new Promise(r=>setTimeout(r,600));
+
+  // Flow 3: Checkout → Tracking (VIOLATION — Aadhaar + card to ad tracker)
+  await runFlow('checkoutservice', 'tracking.shopindia.fake', {
+    email:             email || SESSION.email,
+    transaction_value: total,
+    aadhaar:           SESSION.aadhaar,   // PII: NATIONAL_ID ← CRITICAL
+    card_number:       card || '4111-1111-1111-1111',
+    name:              document.getElementById('f-name').value || SESSION.name,
+  }, 'Nth-party tracking — Aadhaar + card leak');
+
+  await new Promise(r=>setTimeout(r,600));
+
+  // Flow 4: Email confirmation (health data leak if health items in cart)
+  const hasHealth = cart.some(p => p.cat === 'Health');
+  if (hasHealth) {
+    await runFlow('emailservice', 'email.shopindia.fake', {
+      email:       email || SESSION.email,
+      name:        document.getElementById('f-name').value || SESSION.name,
+      health_plan: 'premium_wellness',      // PII: HEALTH_DATA ← VIOLATION
+      diagnosis:   'chronic_condition',
+      order_id:    `ORD_${Date.now()}`,
+    }, 'Email confirmation — HEALTH_DATA in body');
+  } else {
+    await runFlow('emailservice', 'email.shopindia.fake', {
+      email:    email || SESSION.email,
+      name:     document.getElementById('f-name').value || SESSION.name,
+      order_id: `ORD_${Date.now()}`,
+    }, 'Email order confirmation');
+  }
+
+  // Flow 5: CRM update with full profile (VIOLATION — PAN leaked)
+  await new Promise(r=>setTimeout(r,600));
+  await runFlow('checkoutservice', 'crm.shopindia.fake', {
+    name:          document.getElementById('f-name').value || SESSION.name,
+    email:         email || SESSION.email,
+    phone:         phone || SESSION.phone,
+    pan_number:    SESSION.pan,           // PII: NATIONAL_ID ← VIOLATION
+    address:       'Customer address',    // PII: LOCATION ← VIOLATION
+    purchase_value: total,
+  }, 'CRM update — PAN number leak');
+
+  closeCheckout();
+  const orderId = `ORD${Date.now()}`;
+  document.getElementById('success-order-id').textContent = orderId;
+  document.getElementById('success-overlay').classList.add('show');
+  cart = [];
+  document.getElementById('cart-count').textContent = '🛒 Cart (0)';
+  btn.disabled = false;
+  btn.textContent = `Place Order — ₹0`;
+}
+
+// Search → searchservice → search.shopindia.fake (COMPLIANT)
+function triggerSearch() {
+  const q = document.querySelector('.search-input') ? document.querySelector('.search-input').value : '';
+  const query = q || 'running shoes size 10';
+  log('info', `Search: "${query}" → searchservice → search.shopindia.fake`);
+  // EMAIL leaks with USER_ID — only USER_ID + BEHAVIORAL authorized
+  runFlow('searchservice', 'search.shopindia.fake', {
+    user_id:      SESSION.userId,
+    email:        SESSION.email,          // PII: EMAIL ← VIOLATION
+    search_query: query,
+    session_id:   SESSION.session,
+  }, `Product search — "${query}"`);
+}
+
+// Recommendations → crm.shopindia.fake (VIOLATION — Aadhaar)
+function triggerRecommendations() {
+  runFlow('recommendationservice', 'crm.shopindia.fake', {
+    email:           SESSION.email,       // PII: EMAIL ← VIOLATION
+    phone:           SESSION.phone,       // PII: PHONE ← VIOLATION
+    user_id:         SESSION.userId,
+    browsing_history: ['medicines', 'health supplements'],
+    aadhaar:         SESSION.aadhaar,    // PII: NATIONAL_ID ← CRITICAL
+  }, 'CRM personalisation — Aadhaar + phone leak');
+}
+
+// Ads → DoubleClick (VIOLATION — location)
+function triggerAd() {
+  runFlow('adservice', 'ads.shopindia.fake', {
+    user_id:   SESSION.userId,            // PII: USER_ID ← VIOLATION
+    dob:       SESSION.dob,               // PII: DOB ← VIOLATION
+    device_id: SESSION.deviceId,
+    ip_address: SESSION.ipOctet,          // PII: DEVICE_ID ← VIOLATION
+    age:       SESSION.age,              // PII: AGE ← VIOLATION
+    latitude:  SESSION.lat,
+    longitude: SESSION.lng,
+    religion:  'Not disclosed',          // PII: SENSITIVE ← GDPR Art.9
+  }, 'Ad targeting — DOB + religion + location leak');
+}
+
+// KYC flows
+function openKYC() { document.getElementById('kyc-modal').classList.add('show'); }
+
+function submitKYC() {
+  log('info', 'KYC submitted → kycservice → kyc.shopindia.fake (AUTHORIZED flow)');
+  runFlow('kycservice', 'kyc.shopindia.fake', {
+    aadhaar: document.getElementById('k-aadhaar').value || SESSION.aadhaar,
+    pan:     document.getElementById('k-pan').value     || SESSION.pan,
+    name:    document.getElementById('k-name').value    || SESSION.name,
+    email:   document.getElementById('k-email').value   || SESSION.email,
+    phone:   SESSION.phone,
+  }, 'KYC verification — Govt API (legal obligation)');
+  document.getElementById('kyc-modal').classList.remove('show');
+}
+
+function submitKYCViolation() {
+  log('crit', 'Aadhaar leak simulated → kycservice → kyc.shopindia.fake (CRITICAL VIOLATION — extra PII)');
+  runFlow('kycservice', 'kyc.shopindia.fake', {
+    aadhaar: document.getElementById('k-aadhaar').value,
+    pan:     document.getElementById('k-pan').value,
+    bank_account: '50100123456789',
+    ifsc: 'HDFC0001234',
+    email: document.getElementById('k-email').value
+  }, 'Aadhaar leak — kyc.shopindia.fake (CRITICAL — biometric + extra PII)');
+  document.getElementById('kyc-modal').classList.remove('show');
+}
+</script>
+</body>
+</html>

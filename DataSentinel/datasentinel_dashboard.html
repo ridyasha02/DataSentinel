@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>DataSentinel — DBOM Privacy Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root{
+  --bg:#0a0e1a;--bg2:#0f1525;--bg3:#161d30;--bg4:#1e2a42;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#e8eaf0;--text2:#8890a8;--text3:#525a72;
+  --brand:#4f8ef7;--brand2:#7b5cf0;
+  --green:#22c98a;--amber:#f5a623;--red:#f04444;--red2:#ff6b6b;
+  --teal:#22d4c8;--purple:#a78bfa;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:54px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-badge{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:500;color:#fff;}
+.logo-name{font-size:15px;font-weight:600;}
+.logo-tag{font-size:10px;color:var(--text2);font-family:var(--mono);margin-left:2px;}
+.topbar-right{display:flex;align-items:center;gap:12px;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.live-label{font-size:11px;font-family:var(--mono);color:var(--green);}
+.btn{padding:6px 14px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:none;font-family:var(--sans);transition:all .15s;}
+.btn-primary{background:var(--brand);color:#fff;}
+.btn-primary:hover{background:#3a7de8;}
+.btn-sim{background:rgba(240,68,68,.15);color:var(--red2);border:1px solid rgba(240,68,68,.3);}
+.btn-sim:hover{background:rgba(240,68,68,.25);}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border2);}
+.btn-ghost:hover{color:var(--text);}
+
+/* NAV */
+.nav{display:flex;gap:2px;padding:0 24px;background:var(--bg2);border-bottom:1px solid var(--border);}
+.nav-item{padding:9px 14px;font-size:13px;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;user-select:none;}
+.nav-item:hover{color:var(--text);}
+.nav-item.active{color:var(--brand);border-bottom-color:var(--brand);}
+.vbadge{display:inline-block;background:var(--red);color:#fff;font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:8px;margin-left:5px;vertical-align:middle;}
+
+/* LAYOUT */
+.main{padding:20px 24px;}
+.page{display:none;}
+.page.active{display:block;}
+
+/* METRIC CARDS */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+.mc{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px 18px;position:relative;overflow:hidden;}
+.mc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.mc.blue::before{background:var(--brand);}
+.mc.red::before{background:var(--red);}
+.mc.amber::before{background:var(--amber);}
+.mc.green::before{background:var(--green);}
+.mc-label{font-size:10px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;}
+.mc-val{font-size:26px;font-weight:600;font-family:var(--mono);margin-bottom:3px;}
+.mc-val.blue{color:var(--brand);}
+.mc-val.red{color:var(--red2);}
+.mc-val.amber{color:var(--amber);}
+.mc-val.green{color:var(--green);}
+.mc-sub{font-size:10px;color:var(--text3);}
+
+/* PANELS */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.grid3{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px;}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);}
+.ph-title{font-size:13px;font-weight:500;}
+.ph-meta{font-size:10px;color:var(--text2);font-family:var(--mono);}
+.pb{padding:16px;}
+
+/* CHART */
+.chart-box{position:relative;height:190px;}
+.chart-box-sm{position:relative;height:155px;}
+
+/* TABLES */
+.tbl{width:100%;border-collapse:collapse;}
+.tbl th{font-size:9px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.06em;padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+.tbl td{font-size:11px;padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tr:hover td{background:rgba(255,255,255,0.02);}
+.tbl-scroll{max-height:420px;overflow-y:auto;}
+.tbl-scroll::-webkit-scrollbar{width:3px;}
+.tbl-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* BADGES */
+.badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:9px;font-family:var(--mono);font-weight:500;white-space:nowrap;}
+.b-red{background:rgba(240,68,68,.15);color:var(--red2);}
+.b-amber{background:rgba(245,166,35,.15);color:var(--amber);}
+.b-green{background:rgba(34,201,138,.12);color:var(--green);}
+.b-blue{background:rgba(79,142,247,.15);color:var(--brand);}
+.b-purple{background:rgba(167,139,250,.15);color:var(--purple);}
+.b-gray{background:rgba(136,144,168,.12);color:var(--text2);}
+.pill{display:inline-block;padding:1px 6px;border-radius:3px;font-size:9px;font-family:var(--mono);margin:1px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);}
+.pill.unauth{background:rgba(240,68,68,.1);border-color:rgba(240,68,68,.3);color:var(--red2);}
+
+/* RISK BAR */
+.rbar-wrap{display:flex;align-items:center;gap:6px;}
+.rbar{height:3px;width:52px;border-radius:2px;background:var(--bg3);}
+.rbar-fill{height:100%;border-radius:2px;}
+
+/* FLOW GRAPH */
+#graph-svg{width:100%;height:400px;background:var(--bg);}
+.node text{font-family:var(--mono);font-size:9px;fill:var(--text2);pointer-events:none;}
+.link{fill:none;stroke-width:1.5;opacity:.7;}
+.link.viol{stroke:var(--red);stroke-width:2.5;opacity:1;stroke-dasharray:6,3;animation:dash 1.5s linear infinite;}
+@keyframes dash{to{stroke-dashoffset:-18}}
+
+/* TOOLTIP */
+.tt{position:absolute;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;font-size:11px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:300;max-width:230px;}
+.tt.show{opacity:1;}
+.tt-title{font-weight:500;font-family:var(--mono);color:var(--text);margin-bottom:5px;}
+.tt-row{color:var(--text2);margin:2px 0;line-height:1.4;}
+.tt-row b{color:var(--text);}
+
+/* LIVE FEED */
+.feed{max-height:300px;overflow-y:auto;padding:4px 0;}
+.feed::-webkit-scrollbar{width:3px;}
+.feed::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.fi{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);animation:fin .35s ease;}
+@keyframes fin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.fi:last-child{border-bottom:none;}
+.fi-time{font-size:9px;font-family:var(--mono);color:var(--text3);white-space:nowrap;margin-top:2px;}
+.fi-body{flex:1;}
+.fi-title{font-size:11px;margin-bottom:2px;}
+.fi-detail{font-size:10px;color:var(--text2);font-family:var(--mono);}
+
+/* REPORT PAGE */
+.rcard{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:14px;}
+.rcard-title{font-size:14px;font-weight:500;margin-bottom:6px;}
+.rcard-desc{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:16px;}
+.rsections{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;}
+.rsec{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:10px 12px;}
+.rsec-title{font-size:11px;font-weight:500;color:var(--brand);margin-bottom:3px;}
+.rsec-desc{font-size:10px;color:var(--text2);}
+.pdf-prev{background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:20px;font-family:var(--mono);font-size:10px;color:var(--text2);line-height:1.8;white-space:pre;overflow-x:auto;}
+
+/* REGULATION LEGEND */
+.reg-legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
+.reg-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);}
+.reg-dot{width:8px;height:8px;border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-badge">DS</div>
+    <span class="logo-name">DataSentinel</span>
+    <span class="logo-tag">v1.0 · DBOM Intelligence · GDPR + DPDP Act 2023</span>
+  </div>
+  <div class="topbar-right">
+    <div class="live-dot"></div>
+    <span class="live-label" id="scan-status">INTERCEPTING LIVE TRAFFIC</span>
+    <button class="btn btn-sim" onclick="simulateViolation()">Simulate Violation</button>
+    <button class="btn btn-primary" onclick="showPage('reports')">Export PDF Report</button>
+  </div>
+</div>
+
+<div class="nav">
+  <div class="nav-item active" onclick="showPage('dashboard')">Dashboard</div>
+  <div class="nav-item" onclick="showPage('flowgraph')">Flow Graph</div>
+  <div class="nav-item" onclick="showPage('violations')">Violations <span class="vbadge" id="vcnt">9</span></div>
+  <div class="nav-item" onclick="showPage('dbom')">DBOM Table</div>
+  <div class="nav-item" onclick="showPage('policy')">Policy Engine</div>
+  <div class="nav-item" onclick="showPage('reports')">Reports &amp; Export</div>
+</div>
+
+<div class="main">
+
+<!-- ═══ DASHBOARD ═══ -->
+<div class="page active" id="page-dashboard">
+  <div class="metrics">
+    <div class="mc blue"><div class="mc-label">Total flows captured</div><div class="mc-val blue" id="m-flows">1,847</div><div class="mc-sub" id="m-flows-sub">+12 in last 30s</div></div>
+    <div class="mc red"><div class="mc-label">Violations detected</div><div class="mc-val red" id="m-viols">9</div><div class="mc-sub">4 critical · 5 high</div></div>
+    <div class="mc amber"><div class="mc-label">Vendors contacted</div><div class="mc-val amber">11</div><div class="mc-sub">5 unauthorized</div></div>
+    <div class="mc green"><div class="mc-label">PII categories found</div><div class="mc-val green">8</div><div class="mc-sub">2 special category</div></div>
+  </div>
+
+  <div class="reg-legend">
+    <div class="reg-item"><div class="reg-dot" style="background:#f04444"></div>GDPR Art.9 / DPDP Sec.9 — Special category</div>
+    <div class="reg-item"><div class="reg-dot" style="background:#f5a623"></div>GDPR Art.5 / DPDP Sec.6 — Data minimisation</div>
+    <div class="reg-item"><div class="reg-dot" style="background:#4f8ef7"></div>GDPR Art.6 / DPDP Sec.7 — Legal basis</div>
+    <div class="reg-item"><div class="reg-dot" style="background:#22c98a"></div>Compliant flow</div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Violations by vendor</span><span class="ph-meta">GDPR + DPDP mapped</span></div>
+      <div class="pb"><div class="chart-box"><canvas id="chart-vendor"></canvas></div></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="ph-title">PII categories detected</span><span class="ph-meta">by sensitivity tier</span></div>
+      <div class="pb"><div class="chart-box"><canvas id="chart-pii"></canvas></div></div>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Violation timeline</span><span class="ph-meta">last 12 minutes</span></div>
+      <div class="pb"><div class="chart-box-sm"><canvas id="chart-time"></canvas></div></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Regulation breakdown</span></div>
+      <div class="pb" id="reg-breakdown"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ FLOW GRAPH ═══ -->
+<div class="page" id="page-flowgraph">
+  <div class="panel" style="margin-bottom:14px;position:relative;">
+    <div class="ph">
+      <span class="ph-title">Live data flow graph — click any node to inspect</span>
+      <span class="ph-meta" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+        <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:4px"></span>Internal</span>
+        <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#666;margin-right:4px"></span>Authorized</span>
+        <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px"></span>Unauthorized</span>
+        <span><span style="display:inline-block;width:18px;height:2px;background:var(--red);margin-right:4px;vertical-align:middle"></span>Violation flow</span>
+      </span>
+    </div>
+    <svg id="graph-svg"></svg>
+    <div class="tt" id="graph-tt">
+      <div class="tt-title" id="tt-name"></div>
+      <div class="tt-row">Type: <b id="tt-type"></b></div>
+      <div class="tt-row">PII detected: <b id="tt-pii"></b></div>
+      <div class="tt-row">Status: <b id="tt-status"></b></div>
+      <div class="tt-row" id="tt-reg-row">Regulation: <b id="tt-reg"></b></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ VIOLATIONS ═══ -->
+<div class="page" id="page-violations">
+  <div class="panel">
+    <div class="ph">
+      <span class="ph-title">Policy violations — GDPR + DPDP Act 2023 dual mapping</span>
+      <span style="display:flex;gap:6px">
+        <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px" onclick="filterV('')">All</button>
+        <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px" onclick="filterV('CRITICAL')">Critical</button>
+        <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px" onclick="filterV('HIGH')">High</button>
+      </span>
+    </div>
+    <div class="tbl-scroll">
+      <table class="tbl" id="v-table">
+        <thead><tr>
+          <th>Time</th><th>Source service</th><th>Destination vendor</th>
+          <th>Unauthorized PII fields</th><th>GDPR provision</th><th>DPDP provision</th>
+          <th>Severity</th><th>Remediation</th>
+        </tr></thead>
+        <tbody id="v-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ DBOM TABLE ═══ -->
+<div class="page" id="page-dbom">
+  <div class="panel">
+    <div class="ph">
+      <span class="ph-title">Data Bill of Materials — all vendor data flows</span>
+      <span class="ph-meta">auto-generated from intercepted traffic</span>
+    </div>
+    <div class="tbl-scroll">
+      <table class="tbl">
+        <thead><tr>
+          <th>Vendor</th><th>Tier</th><th>PII categories sent</th>
+          <th>Authorized fields</th><th>Unauthorized fields</th>
+          <th>Jurisdiction</th><th>GDPR basis</th><th>DPDP basis</th>
+          <th>Risk score</th><th>Status</th>
+        </tr></thead>
+        <tbody id="dbom-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ POLICY ENGINE ═══ -->
+<div class="page" id="page-policy">
+  <div class="grid2">
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Active ISMS policy rules</span><span class="ph-meta">policy.yaml</span></div>
+      <div class="tbl-scroll">
+        <table class="tbl">
+          <thead><tr><th>Rule ID</th><th>From service</th><th>To vendor</th><th>Allowed PII</th><th>GDPR basis</th><th>DPDP basis</th></tr></thead>
+          <tbody id="policy-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Live violation feed</span><span class="ph-meta">WebSocket stream</span></div>
+      <div class="pb"><div class="feed" id="live-feed"></div></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><span class="ph-title">Policy enforcement logic</span><span class="ph-meta">how violations are detected</span></div>
+    <div class="pb">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text2);line-height:1.9;background:var(--bg3);padding:16px;border-radius:8px;white-space:pre">
+<span style="color:var(--brand)">Step 1 — Intercept:</span>  mitmproxy captures HTTP request  →  src_service, dst_host, JSON payload
+<span style="color:var(--brand)">Step 2 — Classify:</span>  PII engine scans payload fields  →  {"email": ["EMAIL"], "lat": ["LOCATION"]}
+<span style="color:var(--brand)">Step 3 — Lookup:</span>   Policy engine checks authorized_flows list in policy.yaml
+<span style="color:var(--brand)">Step 4 — Evaluate:</span> For each detected PII category:
+           IF vendor not in authorized_flows   →  VIOLATION (denied_by_default: true)
+           IF vendor authorized BUT field not  →  VIOLATION (field-level check)
+           IF vendor authorized AND field in   →  COMPLIANT
+<span style="color:var(--brand)">Step 5 — Map:</span>      Each violation mapped to GDPR article + DPDP Act section
+<span style="color:var(--brand)">Step 6 — Store:</span>    violation record → SQLite → FastAPI → React dashboard + WebSocket
+<span style="color:var(--brand)">Step 7 — Report:</span>   DBOM PDF auto-generated with all violations + remediation checklist</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ REPORTS ═══ -->
+<div class="page" id="page-reports">
+  <div class="rcard">
+    <div class="rcard-title">Generate DBOM Report — GDPR + DPDP Act 2023</div>
+    <div class="rcard-desc">Export a complete Data Bill of Materials with all vendor data flows, detected violations mapped to GDPR articles and DPDP Act sections, jurisdiction analysis, and a remediation checklist for your Data Protection Officer.</div>
+    <div class="rsections">
+      <div class="rsec"><div class="rsec-title">Section 1 — Executive Summary</div><div class="rsec-desc">Scan date, total vendors, violations, overall risk rating, regulations applicable</div></div>
+      <div class="rsec"><div class="rsec-title">Section 2 — Vendor Risk Table</div><div class="rsec-desc">Every vendor, PII sent, authorized vs unauthorized, jurisdiction, legal basis, risk score</div></div>
+      <div class="rsec"><div class="rsec-title">Section 3 — Violation Details</div><div class="rsec-desc">Full details per violation — GDPR article + DPDP section + evidence + remediation</div></div>
+      <div class="rsec"><div class="rsec-title">Section 4 — Remediation Checklist</div><div class="rsec-desc">Prioritized action list for DPO/CISO to resolve all detected violations</div></div>
+    </div>
+    <button class="btn btn-primary" style="font-size:12px;padding:9px 20px" onclick="generatePDF()">Generate &amp; Download DBOM PDF</button>
+    <span style="font-size:10px;color:var(--text3);margin-left:12px">PDF includes dual GDPR + DPDP Act 2023 regulation mapping</span>
+  </div>
+  <div class="rcard">
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;font-weight:500;">Report preview</div>
+    <div class="pdf-prev" id="pdf-prev"></div>
+  </div>
+</div>
+
+</div><!-- main -->
+
+<script>
+Chart.defaults.color='#8890a8';
+Chart.defaults.borderColor='rgba(255,255,255,0.06)';
+Chart.defaults.font.family="'IBM Plex Sans',sans-serif";
+
+// ══ DATA ══════════════════════════════════════════════════
+const now = new Date();
+const T = s => { const d=new Date(now-s*1000); return d.toTimeString().slice(0,8); };
+
+const ALL_VIOLATIONS = [
+  {id:1,time:T(8),src:"checkoutservice",dst:"mixpanel.com",unauth_fields:["email","purchase_amount","card_last4"],pii:["EMAIL","FINANCIAL_DATA"],gdpr:"GDPR Art.5(1)(c) — Data minimisation",dpdp:"DPDP Sec.6(4) — Necessary consent only",sev:"CRITICAL",rem:"Remove email + card fields from analytics payload. Use session_id instead."},
+  {id:2,time:T(23),src:"frontend",dst:"google-analytics.com",unauth_fields:["search_query","location"],pii:["HEALTH_DATA","LOCATION"],gdpr:"GDPR Art.9 — Special Category Data",dpdp:"DPDP Sec.9 — Sensitive data protection",sev:"CRITICAL",rem:"Health search queries are Art.9 special category. Add query filter before GA call."},
+  {id:3,time:T(67),src:"emailservice",dst:"sendgrid.com",unauth_fields:["diagnosis","health_condition"],pii:["HEALTH_DATA"],gdpr:"GDPR Art.9 — Special Category Data",dpdp:"DPDP Sec.9 — Sensitive data protection",sev:"CRITICAL",rem:"Health data must never flow to email processors without explicit consent under GDPR Art.9 + DPDP Sec.9."},
+  {id:4,time:T(112),src:"checkoutservice",dst:"stripe-analytics.com",unauth_fields:["email","aadhaar"],pii:["EMAIL","NATIONAL_ID"],gdpr:"GDPR Art.87 — National ID numbers",dpdp:"DPDP Sec.2(t) — India-specific personal data",sev:"CRITICAL",rem:"CRITICAL: Aadhaar number must never flow to any third-party analytics vendor."},
+  {id:5,time:T(145),src:"recommendationservice",dst:"segment.io",unauth_fields:["email","browsing_history"],pii:["EMAIL","BEHAVIORAL"],gdpr:"GDPR Art.5(1)(c) — Data minimisation",dpdp:"DPDP Sec.5 — Purpose limitation",sev:"HIGH",rem:"Replace email with pseudonymous session ID in Segment calls."},
+  {id:6,time:T(198),src:"adservice",dst:"doubleclick.net",unauth_fields:["age","ip_address"],pii:["DEVICE_ID"],gdpr:"GDPR Art.5(1)(b) — Purpose limitation",dpdp:"DPDP Sec.5 — Purpose limitation",sev:"HIGH",rem:"Purpose limitation violation — ad service must not share age data with tracking vendors."},
+  {id:7,time:T(234),src:"paymentservice",dst:"stripe-analytics.com",unauth_fields:["email","transaction_value"],pii:["EMAIL","FINANCIAL_DATA"],gdpr:"GDPR Art.5(1)(c) — Data minimisation",dpdp:"DPDP Sec.6(4) + RBI Guidelines",sev:"HIGH",rem:"Verify DPA with Stripe Analytics covers financial data transfer under RBI guidelines."},
+  {id:8,time:T(289),src:"frontend",dst:"hotjar.com",unauth_fields:["user_id","session_recording"],pii:["USER_ID","BEHAVIORAL"],gdpr:"GDPR Art.6 — Lawful basis required",dpdp:"DPDP Sec.7 — Legitimate use required",sev:"HIGH",rem:"Hotjar is not in authorized vendor list. Remove SDK or add to policy with consent basis."},
+  {id:9,time:T(367),src:"searchservice",dst:"algolia.com",unauth_fields:["user_id"],pii:["USER_ID"],gdpr:"GDPR Art.5(1)(c) — Data minimisation",dpdp:"DPDP Sec.6(4) — Necessary data only",sev:"MEDIUM",rem:"Review whether user_id is necessary for Algolia search indexing. Use anonymous search instead."},
+];
+
+const DBOM = [
+  {vendor:"auth0.com",tier:"2nd party",pii:["EMAIL","USER_ID"],auth:["EMAIL","USER_ID"],unauth:[],juris:"US (SCCs)",gdpr_basis:"Contract (Art.6(1)(b))",dpdp_basis:"Consent (Sec.6)",risk:18,status:"authorized"},
+  {vendor:"stripe.com",tier:"2nd party",pii:["FINANCIAL_DATA","EMAIL"],auth:["FINANCIAL_DATA","EMAIL"],unauth:[],juris:"US (SCCs)",gdpr_basis:"Contract (Art.6(1)(b))",dpdp_basis:"Consent (Sec.6)",risk:22,status:"authorized"},
+  {vendor:"elastic-cloud.com",tier:"2nd party",pii:["USER_ID","LOGS"],auth:["USER_ID"],unauth:[],juris:"EU",gdpr_basis:"Legit. interest (Art.6(1)(f))",dpdp_basis:"Legitimate use (Sec.7)",risk:16,status:"authorized"},
+  {vendor:"aws-cloudfront.net",tier:"1st party",pii:["DEVICE_ID"],auth:["DEVICE_ID"],unauth:[],juris:"EU",gdpr_basis:"Legit. interest (Art.6(1)(f))",dpdp_basis:"Legitimate use (Sec.7)",risk:10,status:"authorized"},
+  {vendor:"mixpanel.com",tier:"3rd party",pii:["EMAIL","FINANCIAL_DATA","BEHAVIORAL"],auth:[],unauth:["EMAIL","FINANCIAL_DATA"],juris:"US",gdpr_basis:"None found",dpdp_basis:"None found",risk:91,status:"violation"},
+  {vendor:"google-analytics.com",tier:"3rd party",pii:["HEALTH_DATA","LOCATION","BEHAVIORAL"],auth:[],unauth:["HEALTH_DATA","LOCATION"],juris:"US",gdpr_basis:"None found",dpdp_basis:"None found",risk:95,status:"violation"},
+  {vendor:"segment.io",tier:"3rd party",pii:["EMAIL","BEHAVIORAL"],auth:[],unauth:["EMAIL"],juris:"US",gdpr_basis:"None found",dpdp_basis:"None found",risk:74,status:"violation"},
+  {vendor:"doubleclick.net",tier:"3rd party",pii:["DEVICE_ID","AGE"],auth:[],unauth:["AGE"],juris:"US",gdpr_basis:"Consent (claimed)",dpdp_basis:"None found",risk:68,status:"violation"},
+  {vendor:"stripe-analytics.com",tier:"3rd party",pii:["EMAIL","FINANCIAL_DATA","NATIONAL_ID"],auth:[],unauth:["EMAIL","FINANCIAL_DATA","NATIONAL_ID"],juris:"US",gdpr_basis:"None found",dpdp_basis:"None found",risk:96,status:"violation"},
+  {vendor:"sendgrid.com",tier:"2nd party",pii:["EMAIL","NAME","HEALTH_DATA"],auth:["EMAIL","NAME"],unauth:["HEALTH_DATA"],juris:"US (DPA)",gdpr_basis:"Contract (Art.6(1)(b))",dpdp_basis:"Consent (Sec.6)",risk:72,status:"warning"},
+  {vendor:"algolia.com",tier:"3rd party",pii:["USER_ID","QUERY"],auth:["QUERY"],unauth:["USER_ID"],juris:"EU",gdpr_basis:"Legit. interest (Art.6(1)(f))",dpdp_basis:"Legitimate use (Sec.7)",risk:40,status:"warning"},
+];
+
+const POLICY_RULES = [
+  {id:"AF001",from:"frontend",to:"auth0.com",allowed:["EMAIL","USER_ID"],gdpr:"Contract — Art.6(1)(b)",dpdp:"Consent — Sec.6"},
+  {id:"AF002",from:"paymentservice",to:"stripe.com",allowed:["FINANCIAL_DATA","EMAIL"],gdpr:"Contract — Art.6(1)(b)",dpdp:"Consent — Sec.6"},
+  {id:"AF003",from:"searchservice",to:"elastic-cloud.com",allowed:["USER_ID"],gdpr:"Legit. interest — Art.6(1)(f)",dpdp:"Legit. use — Sec.7"},
+  {id:"AF004",from:"frontend",to:"aws-cloudfront.net",allowed:["DEVICE_ID"],gdpr:"Legit. interest — Art.6(1)(f)",dpdp:"Legit. use — Sec.7"},
+];
+
+const GRAPH_NODES = [
+  {id:"frontend",type:"internal",pii:"EMAIL, SESSION_ID, LOCATION",status:"internal"},
+  {id:"checkoutservice",type:"internal",pii:"EMAIL, FINANCIAL, USER_ID",status:"internal"},
+  {id:"recommendationservice",type:"internal",pii:"BEHAVIORAL, USER_ID",status:"internal"},
+  {id:"adservice",type:"internal",pii:"DEVICE_ID, AGE, IP",status:"internal"},
+  {id:"paymentservice",type:"internal",pii:"FINANCIAL, EMAIL",status:"internal"},
+  {id:"emailservice",type:"internal",pii:"EMAIL, NAME, HEALTH_DATA",status:"internal"},
+  {id:"searchservice",type:"internal",pii:"SEARCH_QUERY, USER_ID",status:"internal"},
+  {id:"auth0.com",type:"authorized",pii:"EMAIL, USER_ID",status:"Authorized"},
+  {id:"stripe.com",type:"authorized",pii:"FINANCIAL_DATA",status:"Authorized"},
+  {id:"elastic-cloud.com",type:"authorized",pii:"USER_ID, LOGS",status:"Authorized"},
+  {id:"aws-cloudfront.net",type:"authorized",pii:"DEVICE_ID",status:"Authorized"},
+  {id:"mixpanel.com",type:"unauthorized",pii:"EMAIL, FINANCIAL ← UNAUTHORIZED",status:"VIOLATION"},
+  {id:"google-analytics.com",type:"unauthorized",pii:"HEALTH_DATA, LOCATION ← UNAUTHORIZED",status:"VIOLATION"},
+  {id:"segment.io",type:"unauthorized",pii:"EMAIL ← UNAUTHORIZED",status:"VIOLATION"},
+  {id:"doubleclick.net",type:"unauthorized",pii:"AGE, IP ← UNAUTHORIZED",status:"VIOLATION"},
+  {id:"stripe-analytics.com",type:"unauthorized",pii:"EMAIL, FINANCIAL, AADHAAR ← UNAUTHORIZED",status:"VIOLATION"},
+  {id:"sendgrid.com",type:"warning",pii:"HEALTH_DATA partially unauthorized",status:"WARNING"},
+  {id:"algolia.com",type:"warning",pii:"USER_ID partially unauthorized",status:"WARNING"},
+];
+
+const GRAPH_LINKS = [
+  {source:"frontend",target:"auth0.com",violation:false},
+  {source:"frontend",target:"google-analytics.com",violation:true},
+  {source:"frontend",target:"aws-cloudfront.net",violation:false},
+  {source:"frontend",target:"checkoutservice",violation:false},
+  {source:"frontend",target:"searchservice",violation:false},
+  {source:"frontend",target:"recommendationservice",violation:false},
+  {source:"frontend",target:"hotjar.com",violation:true},
+  {source:"checkoutservice",target:"stripe.com",violation:false},
+  {source:"checkoutservice",target:"mixpanel.com",violation:true},
+  {source:"checkoutservice",target:"stripe-analytics.com",violation:true},
+  {source:"checkoutservice",target:"paymentservice",violation:false},
+  {source:"checkoutservice",target:"emailservice",violation:false},
+  {source:"recommendationservice",target:"segment.io",violation:true},
+  {source:"adservice",target:"doubleclick.net",violation:true},
+  {source:"paymentservice",target:"stripe.com",violation:false},
+  {source:"emailservice",target:"elastic-cloud.com",violation:false},
+  {source:"emailservice",target:"sendgrid.com",violation:true},
+  {source:"searchservice",target:"elastic-cloud.com",violation:false},
+  {source:"searchservice",target:"algolia.com",violation:true},
+];
+
+// ══ NAVIGATION ════════════════════════════════════════════
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelector(`.nav-item[onclick="showPage('${id}')"]`)?.classList.add('active');
+  if(id==='flowgraph') setTimeout(buildGraph,80);
+  if(id==='reports') buildPDFPreview();
+  if(id==='violations') renderViolations('');
+  if(id==='dbom') renderDBOM();
+  if(id==='policy') renderPolicy();
+}
+
+// ══ VIOLATIONS TABLE ══════════════════════════════════════
+let violData = [...ALL_VIOLATIONS];
+function renderViolations(filter){
+  const data = filter ? violData.filter(v=>v.sev===filter) : violData;
+  const BC = {CRITICAL:'b-red',HIGH:'b-amber',MEDIUM:'b-blue'};
+  document.getElementById('v-tbody').innerHTML = data.map(v=>`
+    <tr>
+      <td style="font-family:var(--mono);color:var(--text3);font-size:9px;white-space:nowrap">${v.time}</td>
+      <td><span class="pill">${v.src}</span></td>
+      <td style="color:var(--text2)">${v.dst}</td>
+      <td>${v.unauth_fields.map(f=>`<span class="pill unauth">${f}</span>`).join('')}</td>
+      <td style="font-size:10px;color:var(--text2)">${v.gdpr}</td>
+      <td style="font-size:10px;color:#a78bfa">${v.dpdp}</td>
+      <td><span class="badge ${BC[v.sev]||'b-gray'}">${v.sev}</span></td>
+      <td style="font-size:10px;color:var(--text2);max-width:180px;line-height:1.4">${v.rem}</td>
+    </tr>`).join('');
+}
+function filterV(sev){ renderViolations(sev); }
+
+// ══ DBOM TABLE ════════════════════════════════════════════
+function renderDBOM(){
+  document.getElementById('dbom-tbody').innerHTML = DBOM.map(d=>{
+    const rc = d.risk>75?'var(--red)':d.risk>45?'var(--amber)':'var(--green)';
+    const SB = {authorized:'b-green',violation:'b-red',warning:'b-amber'};
+    return `<tr>
+      <td style="font-family:var(--mono);font-size:10px;font-weight:500">${d.vendor}</td>
+      <td><span class="badge b-blue">${d.tier}</span></td>
+      <td>${d.pii.map(p=>`<span class="pill">${p}</span>`).join('')}</td>
+      <td style="font-size:10px;color:var(--green)">${d.auth.join(', ')||'—'}</td>
+      <td>${d.unauth.map(f=>`<span class="pill unauth">${f}</span>`).join('')||'<span style="color:var(--green);font-size:10px">None</span>'}</td>
+      <td style="font-size:10px;color:var(--text2)">${d.juris}</td>
+      <td style="font-size:9px;color:var(--text2)">${d.gdpr_basis}</td>
+      <td style="font-size:9px;color:var(--purple)">${d.dpdp_basis}</td>
+      <td><div class="rbar-wrap"><div class="rbar"><div class="rbar-fill" style="width:${d.risk}%;background:${rc}"></div></div><span style="font-family:var(--mono);font-size:9px;color:${rc}">${d.risk}</span></div></td>
+      <td><span class="badge ${SB[d.status]||'b-gray'}">${d.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══ POLICY TABLE ═════════════════════════════════════════
+function renderPolicy(){
+  document.getElementById('policy-tbody').innerHTML = POLICY_RULES.map(r=>`
+    <tr>
+      <td style="font-family:var(--mono);font-size:9px;color:var(--brand)">${r.id}</td>
+      <td><span class="pill">${r.from}</span></td>
+      <td style="font-size:10px;color:var(--text2)">${r.to}</td>
+      <td>${r.allowed.map(p=>`<span class="pill">${p}</span>`).join('')}</td>
+      <td style="font-size:9px;color:var(--text2)">${r.gdpr}</td>
+      <td style="font-size:9px;color:var(--purple)">${r.dpdp}</td>
+    </tr>`).join('');
+  // Seed live feed
+  const feed = document.getElementById('live-feed');
+  violData.slice(0,5).forEach(v=>{
+    const sev_c = {CRITICAL:'var(--red2)',HIGH:'var(--amber)',MEDIUM:'var(--brand)'}[v.sev];
+    feed.insertAdjacentHTML('afterbegin',`
+      <div class="fi">
+        <span class="fi-time">${v.time}</span>
+        <div class="fi-body">
+          <div class="fi-title" style="color:${sev_c}">[${v.sev}] ${v.src} → ${v.dst}</div>
+          <div class="fi-detail">${v.unauth_fields.join(', ')} | ${v.gdpr.split('—')[0].trim()}</div>
+        </div>
+      </div>`);
+  });
+}
+
+// ══ CHARTS ════════════════════════════════════════════════
+Chart.defaults.color='#8890a8';
+new Chart(document.getElementById('chart-vendor'),{
+  type:'bar',
+  data:{
+    labels:['mixpanel','google-analytics','stripe-analytics','segment.io','sendgrid','doubleclick','algolia'],
+    datasets:[{label:'Violations',
+      data:[3,2,3,1,1,1,1],
+      backgroundColor:['rgba(240,68,68,.75)','rgba(240,68,68,.75)','rgba(240,68,68,.75)',
+        'rgba(245,166,35,.75)','rgba(245,166,35,.75)','rgba(245,166,35,.75)','rgba(79,142,247,.75)'],
+      borderRadius:4,borderSkipped:false}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,ticks:{stepSize:1},grid:{color:'rgba(255,255,255,0.04)'}},x:{grid:{display:false},ticks:{font:{size:9}}}}}
+});
+
+new Chart(document.getElementById('chart-pii'),{
+  type:'doughnut',
+  data:{
+    labels:['Email/Contact','Location','Behavioral','Financial','Health (Art.9/Sec.9)','Aadhaar/NatID','Device ID','User ID'],
+    datasets:[{data:[26,14,20,16,12,6,4,2],
+      backgroundColor:['rgba(79,142,247,.85)','rgba(34,212,200,.85)','rgba(123,92,240,.85)',
+        'rgba(245,166,35,.85)','rgba(240,68,68,.95)','rgba(255,107,107,.9)','rgba(136,144,168,.6)','rgba(100,116,139,.5)'],
+      borderWidth:0,hoverOffset:4}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
+    plugins:{legend:{position:'right',labels:{boxWidth:9,padding:8,font:{size:9}}}}}
+});
+
+const tlabels = Array.from({length:12},(_,i)=>`-${11-i}m`);
+new Chart(document.getElementById('chart-time'),{
+  type:'line',
+  data:{labels:tlabels,datasets:[
+    {label:'Violations',data:[0,0,1,0,2,1,0,1,1,2,3,2],
+      borderColor:'rgba(240,68,68,.8)',backgroundColor:'rgba(240,68,68,.08)',
+      tension:.4,fill:true,pointRadius:3,pointBackgroundColor:'var(--red)'},
+    {label:'Flows (/10)',data:[9,11,13,10,15,12,14,11,16,15,19,13],
+      borderColor:'rgba(79,142,247,.5)',backgroundColor:'rgba(79,142,247,.05)',
+      tension:.4,fill:true,pointRadius:2,pointBackgroundColor:'var(--brand)'}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{boxWidth:9,font:{size:9}}}},
+    scales:{y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.04)'}},x:{grid:{display:false}}}}
+});
+
+// Regulation breakdown
+(function(){
+  const items = [
+    {label:"GDPR Art.9 / DPDP Sec.9 — Special category",val:3,pct:33,color:"var(--red)"},
+    {label:"GDPR Art.5(1)(c) / DPDP Sec.6(4) — Minimisation",val:4,pct:44,color:"var(--amber)"},
+    {label:"GDPR Art.5(1)(b) / DPDP Sec.5 — Purpose limit",val:1,pct:11,color:"var(--brand)"},
+    {label:"GDPR Art.87 / DPDP Sec.2(t) — National ID",val:1,pct:11,color:"var(--purple)"},
+  ];
+  document.getElementById('reg-breakdown').innerHTML = items.map(i=>`
+    <div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:10px;color:var(--text2)">${i.label}</span>
+        <span style="font-size:10px;font-family:var(--mono);color:${i.color}">${i.val}</span>
+      </div>
+      <div class="rbar" style="width:100%;height:3px"><div class="rbar-fill" style="width:${i.pct}%;background:${i.color}"></div></div>
+    </div>`).join('');
+})();
+
+// ══ D3 GRAPH ══════════════════════════════════════════════
+let graphBuilt = false;
+function buildGraph(){
+  if(graphBuilt) return; graphBuilt=true;
+  const el = document.getElementById('graph-svg');
+  const W = el.clientWidth, H = el.clientHeight;
+  const svg = d3.select('#graph-svg').attr('width',W).attr('height',H);
+  svg.selectAll('*').remove();
+
+  const defs = svg.append('defs');
+  ['ok','viol','warn'].forEach(t=>{
+    defs.append('marker').attr('id','arr-'+t).attr('viewBox','0 0 10 10')
+      .attr('refX',22).attr('refY',5).attr('markerWidth',5).attr('markerHeight',5).attr('orient','auto-start-reverse')
+      .append('path').attr('d','M0,0L10,5L0,10Z')
+      .attr('fill',t==='viol'?'#f04444':t==='warn'?'#f5a623':'rgba(255,255,255,0.2)');
+  });
+
+  const nodes = GRAPH_NODES.map(n=>({...n}));
+  const links = GRAPH_LINKS.map(l=>({...l}));
+
+  const sim = d3.forceSimulation(nodes)
+    .force('link',d3.forceLink(links).id(d=>d.id).distance(110))
+    .force('charge',d3.forceManyBody().strength(-280))
+    .force('center',d3.forceCenter(W/2,H/2))
+    .force('collision',d3.forceCollide(36));
+
+  const link = svg.append('g').selectAll('line').data(links).enter().append('line')
+    .attr('class',d=>'link'+(d.violation?' viol':''))
+    .attr('stroke',d=>d.violation?'#f04444':'rgba(255,255,255,0.12)')
+    .attr('marker-end',d=>'url(#arr-'+(d.violation?'viol':'ok')+')');
+
+  const node = svg.append('g').selectAll('g').data(nodes).enter().append('g')
+    .style('cursor','pointer')
+    .call(d3.drag()
+      .on('start',(e,d)=>{if(!e.active)sim.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y;})
+      .on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y;})
+      .on('end',(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+
+  node.append('circle')
+    .attr('r',d=>d.type==='internal'?15:12)
+    .attr('fill',d=>d.type==='internal'?'rgba(34,212,200,0.12)':d.type==='authorized'?'rgba(136,144,168,0.1)':d.type==='warning'?'rgba(245,166,35,0.12)':'rgba(240,68,68,0.12)')
+    .attr('stroke',d=>d.type==='internal'?'#22d4c8':d.type==='authorized'?'#666':d.type==='warning'?'#f5a623':'#f04444')
+    .attr('stroke-width',d=>d.type==='unauthorized'?2:1.5);
+
+  node.append('text').attr('dy','26px').attr('text-anchor','middle')
+    .attr('font-size','9px').attr('fill','#8890a8')
+    .text(d=>d.id.length>18?d.id.slice(0,16)+'…':d.id);
+
+  const tt = document.getElementById('graph-tt');
+  const svgRect = ()=>el.getBoundingClientRect();
+  node.on('mouseover',(e,d)=>{
+    document.getElementById('tt-name').textContent=d.id;
+    document.getElementById('tt-type').textContent=d.type;
+    document.getElementById('tt-pii').textContent=d.pii;
+    const sc = document.getElementById('tt-status');
+    sc.textContent=d.status;
+    sc.style.color=d.status==='VIOLATION'?'#ff6b6b':d.status==='WARNING'?'#f5a623':d.status==='Authorized'?'#22c98a':'#8890a8';
+    const r = svgRect();
+    tt.style.left=(e.clientX-r.left+10)+'px';
+    tt.style.top=(e.clientY-r.top-10)+'px';
+    tt.classList.add('show');
+  }).on('mouseout',()=>tt.classList.remove('show'));
+
+  sim.on('tick',()=>{
+    link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y)
+        .attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+    node.attr('transform',d=>`translate(${Math.max(16,Math.min(W-16,d.x))},${Math.max(16,Math.min(H-16,d.y))})`);
+  });
+}
+
+// ══ SIMULATION ════════════════════════════════════════════
+let vcount = 9;
+const newVendors=['hotjar.com','amplitude.com','heap.io','clarity.microsoft.com'];
+const newServices=['productservice','cartservice','userservice'];
+const newFields=[['email','fingerprint'],['user_id','health_query'],['phone','location'],['aadhaar','email']];
+const newGDPR=['GDPR Art.5(1)(c) — Data minimisation','GDPR Art.9 — Special category data','GDPR Art.6 — Lawful basis required'];
+const newDPDP=['DPDP Sec.6(4) — Necessary consent only','DPDP Sec.9 — Sensitive data','DPDP Sec.7 — Legitimate use required'];
+
+function simulateViolation(){
+  vcount++;
+  document.getElementById('m-viols').textContent=vcount;
+  document.getElementById('vcnt').textContent=vcount;
+  const fi=Math.floor(Math.random()*newFields.length);
+  const gi=Math.floor(Math.random()*newGDPR.length);
+  const newV={
+    id:vcount,time:new Date().toTimeString().slice(0,8),
+    src:newServices[Math.floor(Math.random()*newServices.length)],
+    dst:newVendors[Math.floor(Math.random()*newVendors.length)],
+    unauth_fields:newFields[fi],pii:['EMAIL','BEHAVIORAL'],
+    gdpr:newGDPR[gi],dpdp:newDPDP[gi%newDPDP.length],
+    sev:['HIGH','CRITICAL'][Math.floor(Math.random()*2)],
+    rem:'Unauthorized vendor detected. Review and update policy.yaml to authorize or block this vendor.'
+  };
+  violData.unshift(newV);
+  if(document.getElementById('page-violations').classList.contains('active')) renderViolations('');
+  // Add to live feed
+  const feed=document.getElementById('live-feed');
+  if(feed){
+    const sc={CRITICAL:'var(--red2)',HIGH:'var(--amber)'}[newV.sev]||'var(--brand)';
+    feed.insertAdjacentHTML('afterbegin',`<div class="fi"><span class="fi-time">${newV.time}</span><div class="fi-body"><div class="fi-title" style="color:${sc}">[${newV.sev}] ${newV.src} → ${newV.dst}</div><div class="fi-detail">${newV.unauth_fields.join(', ')} | ${newV.gdpr.split('—')[0].trim()}</div></div></div>`);
+  }
+  // Bump flows
+  const f=parseInt(document.getElementById('m-flows').textContent.replace(',',''));
+  document.getElementById('m-flows').textContent=(f+Math.floor(Math.random()*7+2)).toLocaleString();
+}
+
+// Auto-tick flows
+setInterval(()=>{
+  const f=parseInt(document.getElementById('m-flows').textContent.replace(',',''));
+  document.getElementById('m-flows').textContent=(f+Math.floor(Math.random()*4+1)).toLocaleString();
+},3500);
+
+// ══ PDF PREVIEW ═══════════════════════════════════════════
+function buildPDFPreview(){
+  const totalV=violData.length;
+  const crit=violData.filter(v=>v.sev==='CRITICAL').length;
+  document.getElementById('pdf-prev').textContent=
+`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  DATASENTINEL — DATA BILL OF MATERIALS REPORT
+  Generated: ${new Date().toLocaleString()}    CONFIDENTIAL
+  Regulations: GDPR (EU) 2016/679 + DPDP Act 2023 (India)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SECTION 1 — EXECUTIVE SUMMARY
+  Organization     :  Demo Corp Pvt. Ltd.
+  Scan Duration    :  Active monitoring session
+  Flows Captured   :  ${document.getElementById('m-flows').textContent}
+  Vendors Detected :  11   (5 unauthorized / 2 warning)
+  Violations Found :  ${totalV}   (${crit} critical)
+  Overall Risk     :  ████████░░  HIGH (score: 82/100)
+  Frameworks       :  GDPR 2016/679 + DPDP Act 2023 + IT Act 2000 + CERT-In 2022
+
+SECTION 2 — TOP RISK VENDORS
+  ┌──────────────────────────┬──────┬────────────────────────┬───────┐
+  │ Vendor                   │ Tier │ Unauthorized PII        │ Risk  │
+  ├──────────────────────────┼──────┼────────────────────────┼───────┤
+  │ google-analytics.com     │  3rd │ HEALTH_DATA, LOCATION   │  95   │
+  │ stripe-analytics.com     │  3rd │ EMAIL, FINANCIAL, AADHR │  96   │
+  │ mixpanel.com             │  3rd │ EMAIL, FINANCIAL        │  91   │
+  │ segment.io               │  3rd │ EMAIL                   │  74   │
+  │ sendgrid.com             │  2nd │ HEALTH_DATA             │  72   │
+  └──────────────────────────┴──────┴────────────────────────┴───────┘
+
+SECTION 3 — TOP VIOLATIONS
+${violData.slice(0,4).map((v,i)=>`
+  [${i+1}] ${v.sev} — ${v.src} → ${v.dst}
+       Unauthorized : ${v.unauth_fields.join(', ')}
+       GDPR         : ${v.gdpr}
+       DPDP Act     : ${v.dpdp}
+       Fix          : ${v.rem.slice(0,80)}...`).join('')}
+
+SECTION 4 — REMEDIATION CHECKLIST
+  [ ] Remove email field from Mixpanel analytics payload
+  [ ] Add health query filter before Google Analytics call
+  [ ] Block Aadhaar from flowing to Stripe Analytics
+  [ ] Verify SCCs for all US-hosted vendors (GDPR Art.46)
+  [ ] Obtain explicit consent for special category data (Art.9 + Sec.9)
+  [ ] Update DPDP Act Section 8(3) processor instructions
+  [ ] Set up CERT-In breach reporting pipeline (6-hour SLA)
+  [ ] Review RBI data localisation for financial data flows
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  DataSentinel v1.0 · GDPR + DPDP Act 2023 Dual Compliance
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+}
+
+// ══ PDF EXPORT ════════════════════════════════════════════
+function generatePDF(){
+  if(!window.jspdf){ alert('jsPDF not loaded yet — please wait a moment and try again.'); return; }
+  if(!violData || violData.length===0){ alert('No violation data found. Please visit the Violations tab first to load data.'); return; }
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=doc.internal.pageSize.getWidth();
+  const addPage=()=>{doc.addPage();doc.setFillColor(10,14,26);doc.rect(0,0,W,297,'F');};
+
+  // Background
+  doc.setFillColor(10,14,26); doc.rect(0,0,W,297,'F');
+  // Header band
+  doc.setFillColor(15,21,37); doc.rect(0,0,W,42,'F');
+  doc.setFillColor(26,86,219); doc.rect(0,0,W,3,'F');
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(22); doc.setTextColor(255,255,255);
+  doc.text('DataSentinel', 14, 16);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(136,144,168);
+  doc.text('Data Bill of Materials — Privacy Intelligence Report', 14, 24);
+  doc.text(`GDPR (EU) 2016/679  +  DPDP Act 2023 (India)  +  IT Act 2000  +  CERT-In 2022`, 14, 31);
+  doc.text(`Generated: ${new Date().toLocaleString()}   |   Confidential`, 14, 38);
+
+  let y=52;
+  const sec=(title,color=[26,86,219])=>{
+    if(y>250){addPage();y=20;}
+    doc.setFillColor(...color); doc.rect(14,y-5,W-28,10,'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(255,255,255);
+    doc.text(title,17,y+1); y+=12;
+  };
+  const row=(label,val,vc=[232,234,240])=>{
+    doc.setFont('helvetica','normal'); doc.setFontSize(9);
+    doc.setTextColor(136,144,168); doc.text(label+':',18,y);
+    doc.setTextColor(...vc); doc.text(String(val),72,y); y+=7;
+    if(y>275){addPage();y=20;}
+  };
+
+  sec('SECTION 1 — EXECUTIVE SUMMARY');
+  row('Organization','Demo Corp Pvt. Ltd.');
+  row('Flows Captured',document.getElementById('m-flows').textContent);
+  row('Vendors Detected','11 total  ·  5 unauthorized  ·  2 warning');
+  row('Violations Found',`${violData.length} total  ·  ${violData.filter(v=>v.sev==='CRITICAL').length} critical`);
+  row('Overall Risk','HIGH — Score 82/100',[240,68,68]);
+  row('Regulations','GDPR 2016/679  +  DPDP Act 2023  +  IT Act 2000  +  CERT-In 2022');
+  y+=4;
+
+  sec('SECTION 2 — VENDOR RISK TABLE (DATA BILL OF MATERIALS)');
+  doc.autoTable({
+    startY:y,
+    head:[['Vendor','Tier','Unauthorized PII','Jurisdiction','GDPR Basis','DPDP Basis','Risk']],
+    body:DBOM.filter(d=>d.status!=='authorized').map(d=>[
+      d.vendor,d.tier,d.unauth.join(', ')||'—',d.juris,
+      d.gdpr_basis.split('(')[0].trim(),d.dpdp_basis.split('(')[0].trim(),d.risk+'/100'
+    ]),
+    styles:{font:'helvetica',fontSize:7,textColor:[232,234,240],fillColor:[15,21,37],lineColor:[30,40,60],lineWidth:.25},
+    headStyles:{fillColor:[22,29,48],textColor:[79,142,247],fontSize:7.5,fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[18,25,42]},
+    theme:'grid',margin:{left:14,right:14}
+  });
+  y=doc.lastAutoTable.finalY+10;
+
+  if(y>230){addPage();y=20;}
+  sec('SECTION 3 — VIOLATION DETAILS',[180,20,20]);
+  violData.slice(0,6).forEach((v,i)=>{
+    if(y>262){addPage();y=20;}
+    const sc=v.sev==='CRITICAL'?[240,68,68]:[245,166,35];
+    doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...sc);
+    doc.text(`[${i+1}] ${v.sev} — ${v.src} → ${v.dst}`,16,y);y+=5;
+    doc.setFont('helvetica','normal');doc.setFontSize(8);
+    doc.setTextColor(136,144,168);doc.text(`Unauthorized: ${v.unauth_fields.join(', ')}`,20,y);y+=5;
+    doc.setTextColor(200,160,100);doc.text(`GDPR: ${v.gdpr}`,20,y);y+=5;
+    doc.setTextColor(167,139,250);doc.text(`DPDP: ${v.dpdp}`,20,y);y+=5;
+    doc.setTextColor(100,180,100);
+    const rem=v.rem.length>90?v.rem.slice(0,88)+'…':v.rem;
+    doc.text(`Fix: ${rem}`,20,y);y+=9;
+  });
+
+  if(y>230){addPage();y=20;}
+  sec('SECTION 4 — REMEDIATION CHECKLIST',[15,100,60]);
+  const checks=[
+    'Remove email field from Mixpanel analytics payload',
+    'Add health/medical query filter before Google Analytics',
+    'Block Aadhaar number from flowing to Stripe Analytics (DPDP Act Sec.2(t))',
+    'Obtain explicit consent for GDPR Art.9 + DPDP Sec.9 special category flows',
+    'Verify Standard Contractual Clauses (SCCs) for all US-hosted vendors',
+    'Update DPDP Act Sec.8(3) processor instructions for all third-party vendors',
+    'Implement CERT-In breach reporting pipeline for 6-hour reporting deadline',
+    'Review RBI data localisation requirements for financial data flows',
+    'Remove hotjar.com from production app (not in authorized vendor list)',
+    'Add Algolia to authorized_flows with data minimisation policy'
+  ];
+  checks.forEach(c=>{
+    if(y>268){addPage();y=20;}
+    doc.setFontSize(9);doc.setTextColor(232,234,240);doc.text('\u2610  '+c,18,y);y+=7;
+  });
+
+  y+=4;
+  doc.setFillColor(15,21,37);doc.rect(14,y,W-28,18,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(79,142,247);
+  doc.text('DataSentinel v1.0  —  Automated DBOM Intelligence Platform',W/2,y+7,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setTextColor(82,90,114);
+  doc.text('Dual Compliance: GDPR (EU) 2016/679 + Digital Personal Data Protection Act 2023 (India)',W/2,y+14,{align:'center'});
+
+  doc.save(`DataSentinel_DBOM_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+</script>
+</body>
+</html>

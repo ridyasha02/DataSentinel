@@ -1,0 +1,66 @@
+version: "1.0"
+description: "DataSentinel PII Taxonomy — GDPR + DPDP Act 2023 dual compliance"
+
+categories:
+  EMAIL:
+    label: "Email Address"
+    sensitivity: medium
+    gdpr_article: "Art. 4(1) — Personal Data"
+    dpdp_section: "Sec. 2(t) — Personal Data"
+    score: 50
+
+  PHONE:
+    label: "Phone Number"
+    sensitivity: medium
+    gdpr_article: "Art. 4(1) — Personal Data"
+    dpdp_section: "Sec. 2(t) — Personal Data"
+    score: 50
+
+  LOCATION:
+    label: "Location / GPS"
+    sensitivity: medium
+    gdpr_article: "Art. 4(1) — Personal Data"
+    dpdp_section: "Sec. 2(t) — Personal Data"
+    score: 50
+
+  HEALTH_DATA:
+    label: "Health / Medical Data"
+    sensitivity: critical
+    gdpr_article: "Art. 9 — Special Category Data"
+    dpdp_section: "Sec. 9 — Sensitive Data"
+    score: 90
+
+  FINANCIAL_DATA:
+    label: "Financial / Payment Data"
+    sensitivity: high
+    gdpr_article: "Art. 4(1) — Personal Data"
+    dpdp_section: "Sec. 2(t) — Personal Data + RBI Guidelines"
+    score: 70
+
+  NATIONAL_ID:
+    label: "Aadhaar / PAN / National ID"
+    sensitivity: critical
+    gdpr_article: "Art. 87 — National ID Numbers"
+    dpdp_section: "Sec. 2(t) — India-specific Personal Data"
+    score: 90
+
+  DEVICE_ID:
+    label: "Device ID / IP Address"
+    sensitivity: low
+    gdpr_article: "Art. 4(1) — Online Identifier"
+    dpdp_section: "Sec. 2(t) — Personal Data"
+    score: 20
+
+  USER_ID:
+    label: "User ID / Account ID"
+    sensitivity: low
+    gdpr_article: "Art. 4(1) — Personal Data"
+    dpdp_section: "Sec. 2(t) — Personal Data"
+    score: 20
+
+  BEHAVIORAL:
+    label: "Behavioural / Browsing Data"
+    sensitivity: medium
+    gdpr_article: "Art. 4(4) — Profiling Data"
+    dpdp_section: "Sec. 5 — Purpose Limitation"
+    score: 50

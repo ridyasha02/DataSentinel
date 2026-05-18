@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>DataSentinel — Live Connected Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root{--bg:#0a0e1a;--bg2:#0f1525;--bg3:#161d30;--bg4:#1e2a42;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#e8eaf0;--text2:#8890a8;--text3:#525a72;--brand:#4f8ef7;--green:#22c98a;--amber:#f5a623;--red:#f04444;--red2:#ff6b6b;--teal:#22d4c8;--purple:#a78bfa;--mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:54px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-badge{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#4f8ef7,#7b5cf0);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:500;color:#fff;}
+.logo-name{font-size:15px;font-weight:600;}
+.logo-tag{font-size:10px;color:var(--text2);font-family:var(--mono);}
+.topbar-right{display:flex;align-items:center;gap:12px;}
+.api-status{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;font-size:10px;font-family:var(--mono);}
+.api-status.connected{background:rgba(34,201,138,.1);color:var(--green);border:1px solid rgba(34,201,138,.2);}
+.api-status.disconnected{background:rgba(240,68,68,.1);color:var(--red2);border:1px solid rgba(240,68,68,.2);}
+.api-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.btn{padding:6px 14px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:none;font-family:var(--sans);transition:all .15s;}
+.btn-primary{background:var(--brand);color:#fff;}
+.btn-primary:hover{background:#3a7de8;}
+.btn-sim{background:rgba(34,201,138,.12);color:var(--green);border:1px solid rgba(34,201,138,.25);}
+.btn-sim:hover{background:rgba(34,201,138,.2);}
+.btn-red{background:rgba(240,68,68,.15);color:var(--red2);border:1px solid rgba(240,68,68,.3);}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border2);}
+.btn-ghost:hover{color:var(--text);}
+.nav{display:flex;gap:2px;padding:0 24px;background:var(--bg2);border-bottom:1px solid var(--border);}
+.nav-item{padding:9px 14px;font-size:13px;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;user-select:none;}
+.nav-item:hover{color:var(--text);}
+.nav-item.active{color:var(--brand);border-bottom-color:var(--brand);}
+.vcnt{display:inline-block;background:var(--red);color:#fff;font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:8px;margin-left:4px;}
+.main{padding:20px 24px;}
+.page{display:none;}
+.page.active{display:block;}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+.mc{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px 18px;position:relative;overflow:hidden;}
+.mc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.mc.blue::before{background:var(--brand);}
+.mc.red::before{background:var(--red);}
+.mc.amber::before{background:var(--amber);}
+.mc.green::before{background:var(--green);}
+.mc-label{font-size:10px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;}
+.mc-val{font-size:26px;font-weight:600;font-family:var(--mono);margin-bottom:3px;}
+.mc-val.blue{color:var(--brand);}
+.mc-val.red{color:var(--red2);}
+.mc-val.amber{color:var(--amber);}
+.mc-val.green{color:var(--green);}
+.mc-sub{font-size:10px;color:var(--text3);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.grid3{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px;}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);}
+.ph-title{font-size:13px;font-weight:500;}
+.ph-meta{font-size:10px;color:var(--text2);font-family:var(--mono);}
+.pb{padding:16px;}
+.chart-box{position:relative;height:190px;}
+.chart-sm{position:relative;height:155px;}
+.tbl{width:100%;border-collapse:collapse;}
+.tbl th{font-size:9px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.06em;padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);}
+.tbl td{font-size:11px;padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tr:hover td{background:rgba(255,255,255,.02);}
+.tbl-scroll{overflow-y:auto;max-height:440px;}
+.tbl-scroll::-webkit-scrollbar{width:3px;}
+.tbl-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:9px;font-family:var(--mono);font-weight:500;}
+.b-red{background:rgba(240,68,68,.15);color:var(--red2);}
+.b-amber{background:rgba(245,166,35,.15);color:var(--amber);}
+.b-green{background:rgba(34,201,138,.12);color:var(--green);}
+.b-blue{background:rgba(79,142,247,.15);color:var(--brand);}
+.b-purple{background:rgba(167,139,250,.15);color:var(--purple);}
+.b-gray{background:rgba(136,144,168,.12);color:var(--text2);}
+.pill{display:inline-block;padding:1px 6px;border-radius:3px;font-size:9px;font-family:var(--mono);margin:1px;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);}
+.pill.unauth{background:rgba(240,68,68,.1);border-color:rgba(240,68,68,.3);color:var(--red2);}
+.rbar-wrap{display:flex;align-items:center;gap:6px;}
+.rbar{height:3px;width:52px;border-radius:2px;background:var(--bg3);}
+.rbar-fill{height:100%;border-radius:2px;}
+#graph-svg{width:100%;height:420px;background:var(--bg);}
+.tt{position:absolute;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;font-size:11px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:300;max-width:230px;}
+.tt.show{opacity:1;}
+.tt-title{font-weight:500;font-family:var(--mono);color:var(--text);margin-bottom:5px;}
+.tt-row{color:var(--text2);margin:2px 0;line-height:1.4;}
+.tt-row b{color:var(--text);}
+.feed{max-height:280px;overflow-y:auto;padding:4px 0;}
+.feed::-webkit-scrollbar{width:3px;}
+.feed::-webkit-scrollbar-thumb{background:var(--border2);}
+.fi{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);animation:fin .35s ease;}
+@keyframes fin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.fi:last-child{border-bottom:none;}
+.fi-time{font-size:9px;font-family:var(--mono);color:var(--text3);white-space:nowrap;margin-top:2px;}
+.fi-body{flex:1;}
+.fi-title{font-size:11px;margin-bottom:2px;}
+.fi-detail{font-size:10px;color:var(--text2);font-family:var(--mono);}
+.rcard{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:14px;}
+.rcard-title{font-size:14px;font-weight:500;margin-bottom:6px;}
+.rcard-desc{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:16px;}
+.rsections{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;}
+.rsec{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:10px 12px;}
+.rsec-title{font-size:11px;font-weight:500;color:var(--brand);margin-bottom:3px;}
+.rsec-desc{font-size:10px;color:var(--text2);}
+.loading{color:var(--text3);font-size:11px;font-family:var(--mono);padding:20px;text-align:center;}
+.error-msg{color:var(--red2);font-size:11px;font-family:var(--mono);padding:12px 16px;background:rgba(240,68,68,.08);border-radius:6px;border:1px solid rgba(240,68,68,.2);}
+.reg-bar-row{display:flex;justify-content:space-between;margin-bottom:5px;}
+.reg-bar{width:100%;height:3px;border-radius:2px;background:var(--bg3);margin-bottom:12px;}
+.reg-fill{height:100%;border-radius:2px;}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-badge">DS</div>
+    <span class="logo-name">DataSentinel</span>
+    <span class="logo-tag">&nbsp;v1.0 · GDPR + DPDP Act 2023</span>
+  </div>
+  <div class="topbar-right">
+    <div class="api-status disconnected" id="api-status">
+      <div class="api-dot"></div>
+      <span id="api-status-txt">Connecting to API...</span>
+    </div>
+    <button class="btn btn-sim" onclick="runSimulate()">&#9654; Simulate Flows</button>
+    <button class="btn btn-primary" onclick="showPage('reports')">Export PDF</button>
+  </div>
+</div>
+<div class="nav">
+  <div class="nav-item active" onclick="showPage('dashboard')">Dashboard</div>
+  <div class="nav-item" onclick="showPage('flowgraph')">Flow Graph</div>
+  <div class="nav-item" onclick="showPage('violations')">Violations <span class="vcnt" id="vcnt">0</span></div>
+  <div class="nav-item" onclick="showPage('dbom')">DBOM Table</div>
+  <div class="nav-item" onclick="showPage('reports')">Reports</div>
+</div>
+
+<div class="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="metrics">
+    <div class="mc blue"><div class="mc-label">Total flows</div><div class="mc-val blue" id="m-flows">—</div><div class="mc-sub" id="m-flows-sub">loading...</div></div>
+    <div class="mc red"><div class="mc-label">Violations</div><div class="mc-val red" id="m-viols">—</div><div class="mc-sub" id="m-viols-sub">loading...</div></div>
+    <div class="mc amber"><div class="mc-label">Vendors</div><div class="mc-val amber" id="m-vendors">—</div><div class="mc-sub" id="m-vendors-sub">loading...</div></div>
+    <div class="mc green"><div class="mc-label">PII categories</div><div class="mc-val green">8</div><div class="mc-sub">GDPR + DPDP mapped</div></div>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Violations by vendor</span><span class="ph-meta" id="chart-vendor-meta">loading...</span></div>
+      <div class="pb"><div class="chart-box"><canvas id="chart-vendor"></canvas></div></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="ph-title">Regulation breakdown</span></div>
+      <div class="pb" id="reg-breakdown"><div class="loading">loading...</div></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-bottom:14px">
+    <div class="ph"><span class="ph-title">Live violation feed</span><span class="ph-meta">WebSocket stream · real time</span></div>
+    <div class="pb"><div class="feed" id="live-feed"><div class="loading">Connecting to WebSocket...</div></div></div>
+  </div>
+</div>
+
+<!-- FLOW GRAPH -->
+<div class="page" id="page-flowgraph">
+  <div class="panel" style="margin-bottom:14px;position:relative">
+    <div class="ph">
+      <span class="ph-title">Live data flow graph — real data from API</span>
+      <span class="ph-meta" style="display:flex;gap:12px;align-items:center">
+        <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:4px"></span>Internal</span>
+        <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#666;margin-right:4px"></span>Authorized</span>
+        <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px"></span>Violation</span>
+      </span>
+    </div>
+    <svg id="graph-svg"></svg>
+    <div class="tt" id="graph-tt">
+      <div class="tt-title" id="tt-name"></div>
+      <div class="tt-row">Type: <b id="tt-type"></b></div>
+      <div class="tt-row">Risk: <b id="tt-risk"></b></div>
+      <div class="tt-row">Status: <b id="tt-status"></b></div>
+    </div>
+  </div>
+</div>
+
+<!-- VIOLATIONS -->
+<div class="page" id="page-violations">
+  <div class="panel">
+    <div class="ph">
+      <span class="ph-title">Policy violations — GDPR + DPDP Act 2023</span>
+      <span style="display:flex;gap:6px">
+        <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px" onclick="loadViolations('')">All</button>
+        <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px" onclick="loadViolations('CRITICAL')">Critical</button>
+        <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px" onclick="loadViolations('HIGH')">High</button>
+      </span>
+    </div>
+    <div class="tbl-scroll">
+      <table class="tbl">
+        <thead><tr>
+          <th>Time</th><th>Source</th><th>Vendor</th>
+          <th>Unauthorized fields</th><th>GDPR</th><th>DPDP</th>
+          <th>Severity</th><th>Remediation</th>
+        </tr></thead>
+        <tbody id="v-tbody"><tr><td colspan="8" class="loading">loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DBOM TABLE -->
+<div class="page" id="page-dbom">
+  <div class="panel">
+    <div class="ph">
+      <span class="ph-title">Data Bill of Materials</span>
+      <span class="ph-meta">auto-generated from live traffic</span>
+    </div>
+    <div class="tbl-scroll">
+      <table class="tbl">
+        <thead><tr>
+          <th>Vendor</th><th>Tier</th><th>PII sent</th>
+          <th>Unauthorized</th><th>Jurisdiction</th><th>GDPR basis</th><th>DPDP basis</th>
+          <th>Risk</th><th>Status</th>
+        </tr></thead>
+        <tbody id="dbom-tbody"><tr><td colspan="9" class="loading">loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div class="page" id="page-reports">
+  <div class="rcard">
+    <div class="rcard-title">Generate DBOM Report — GDPR + DPDP Act 2023</div>
+    <div class="rcard-desc">Download a complete Data Bill of Materials PDF from the live backend — includes all real captured flows, violations, and remediation checklist.</div>
+    <div class="rsections">
+      <div class="rsec"><div class="rsec-title">Section 1 — Executive Summary</div><div class="rsec-desc">Scan date, total vendors, violations, overall risk rating</div></div>
+      <div class="rsec"><div class="rsec-title">Section 2 — Vendor Risk Table</div><div class="rsec-desc">Every vendor with PII, authorization, jurisdiction, risk score</div></div>
+      <div class="rsec"><div class="rsec-title">Section 3 — Violation Details</div><div class="rsec-desc">GDPR article + DPDP section cited per violation</div></div>
+      <div class="rsec"><div class="rsec-title">Section 4 — Remediation Checklist</div><div class="rsec-desc">Action items for DPO to resolve all violations</div></div>
+    </div>
+    <button class="btn btn-primary" style="font-size:13px;padding:10px 22px" onclick="downloadPDF()">Download DBOM PDF from Backend</button>
+    <span style="font-size:10px;color:var(--text3);margin-left:14px" id="pdf-status"></span>
+  </div>
+  <div id="api-info-card" class="rcard">
+    <div class="rcard-title" style="font-size:13px;margin-bottom:12px">Live API Endpoints</div>
+    <table class="tbl">
+      <thead><tr><th>Endpoint</th><th>Method</th><th>Description</th><th>Status</th></tr></thead>
+      <tbody id="api-endpoints-table"></tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+let ws = null;
+let graphBuilt = false;
+let chartVendor = null;
+
+// ══ API Connection Status ══════════════════════════════
+async function checkAPI() {
+  try {
+    const r = await fetch(API + '/api/stats', {signal: AbortSignal.timeout(3000)});
+    if (r.ok) {
+      document.getElementById('api-status').className = 'api-status connected';
+      document.getElementById('api-status-txt').textContent = 'API connected · localhost:8000';
+      return true;
+    }
+  } catch(e) {}
+  document.getElementById('api-status').className = 'api-status disconnected';
+  document.getElementById('api-status-txt').textContent = 'API offline — run server.py';
+  return false;
+}
+
+// ══ Load all data ══════════════════════════════════════
+async function loadAll() {
+  const ok = await checkAPI();
+  if (!ok) return;
+  await Promise.all([loadStats(), loadViolations(''), loadVendors()]);
+  buildRegBreakdown();
+}
+
+async function loadStats() {
+  try {
+    const r = await fetch(API + '/api/stats');
+    const s = await r.json();
+    document.getElementById('m-flows').textContent   = s.total_flows.toLocaleString();
+    document.getElementById('m-viols').textContent   = s.total_violations;
+    document.getElementById('m-vendors').textContent = s.total_vendors;
+    document.getElementById('vcnt').textContent      = s.total_violations;
+    document.getElementById('m-viols-sub').textContent   = `${s.critical_violations} critical`;
+    document.getElementById('m-vendors-sub').textContent = `${s.unauthorized_vendors} unauthorized`;
+    document.getElementById('m-flows-sub').textContent   = 'from simulator';
+  } catch(e) {}
+}
+
+async function loadViolations(severity) {
+  const url = severity ? `${API}/api/violations?severity=${severity}` : `${API}/api/violations`;
+  try {
+    const r = await fetch(url);
+    const data = await r.json();
+    renderViolationTable(data);
+    renderVendorChart(data);
+  } catch(e) {
+    document.getElementById('v-tbody').innerHTML = '<tr><td colspan="8" class="error-msg">Backend offline. Run: cd backend/api && python server.py</td></tr>';
+  }
+}
+
+function renderViolationTable(data) {
+  const BC = {CRITICAL:'b-red', HIGH:'b-amber', MEDIUM:'b-blue', LOW:'b-gray'};
+  document.getElementById('v-tbody').innerHTML = data.map(v => {
+    const fields = Array.isArray(v.unauthorized_fields) ? v.unauthorized_fields : [];
+    const cats   = Array.isArray(v.pii_categories) ? v.pii_categories : [];
+    const t = v.timestamp ? v.timestamp.slice(11,19) : '—';
+    const gdpr = v.gdpr_article || '—';
+    const dpdp = v.dpdp_section || '—';
+    const rem  = v.remediation  || '—';
+    const displayFields = fields.length ? fields : cats;
+    return `<tr>
+      <td style="font-family:var(--mono);color:var(--text3);font-size:9px;white-space:nowrap">${t}</td>
+      <td><span class="pill" style="white-space:nowrap">${v.src_service||'—'}</span></td>
+      <td style="color:var(--text2);font-size:10px;word-break:break-all;max-width:160px">${v.dst_vendor||'—'}</td>
+      <td style="max-width:200px">${displayFields.map(f=>`<span class="pill unauth" style="margin:1px;display:inline-block">${f}</span>`).join('') || '<span style="color:var(--text3)">—</span>'}</td>
+      <td style="font-size:9px;color:var(--text2);max-width:140px;line-height:1.4;word-break:break-word">${gdpr}</td>
+      <td style="font-size:9px;color:var(--purple);max-width:130px;line-height:1.4;word-break:break-word">${dpdp}</td>
+      <td style="text-align:center"><span class="badge ${BC[v.severity]||'b-gray'}">${v.severity||'?'}</span></td>
+      <td style="font-size:10px;color:var(--text2);max-width:180px;line-height:1.5;word-break:break-word">${rem}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="color:var(--text3);font-size:11px;padding:20px;text-align:center">No violations yet — run send_through_proxy.py or click the ShopIndia buttons</td></tr>';
+}
+
+async function loadVendors() {
+  try {
+    const r = await fetch(API + '/api/vendors');
+    const data = await r.json();
+    renderDBOM(data);
+  } catch(e) {}
+}
+
+function renderDBOM(data) {
+  document.getElementById('dbom-tbody').innerHTML = data.map(v => {
+    const rc = v.risk_score > 75 ? 'var(--red)' : v.risk_score > 45 ? 'var(--amber)' : 'var(--green)';
+    const SB = {1:'b-green', 0:'b-red'};
+    const pii    = Array.isArray(v.pii_sent)       ? v.pii_sent       : [];
+    const unauth = Array.isArray(v.unauthorized_pii) ? v.unauthorized_pii : [];
+    const statusLabel = v.authorized ? 'Authorized' : (unauth.length ? 'Violation' : 'Warning');
+    const statusClass = v.authorized ? 'b-green' : (unauth.length ? 'b-red' : 'b-amber');
+    return `<tr>
+      <td style="font-family:var(--mono);font-size:10px;font-weight:500">${v.vendor_host}</td>
+      <td><span class="badge b-blue">${v.tier}</span></td>
+      <td>${pii.slice(0,3).map(p=>`<span class="pill">${p}</span>`).join('')}</td>
+      <td>${unauth.map(f=>`<span class="pill unauth">${f}</span>`).join('') || '<span style="color:var(--green);font-size:10px">None</span>'}</td>
+      <td style="font-size:10px;color:var(--text2)">${v.jurisdiction||'—'}</td>
+      <td style="font-size:9px;color:var(--text2)">${v.legal_basis_gdpr||'—'}</td>
+      <td style="font-size:9px;color:var(--purple)">${v.legal_basis_dpdp||'—'}</td>
+      <td><div class="rbar-wrap"><div class="rbar"><div class="rbar-fill" style="width:${v.risk_score}%;background:${rc}"></div></div><span style="font-family:var(--mono);font-size:9px;color:${rc}">${v.risk_score}</span></div></td>
+      <td><span class="badge ${statusClass}">${statusLabel}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══ Charts ══════════════════════════════════════════════
+Chart.defaults.color = '#8890a8';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+
+function renderVendorChart(violations) {
+  const counts = {};
+  violations.forEach(v => {
+    if (v.dst_vendor) counts[v.dst_vendor] = (counts[v.dst_vendor]||0) + 1;
+  });
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  const labels = sorted.map(([k])=>k.replace('.com','').replace('.net',''));
+  const vals   = sorted.map(([,v])=>v);
+  const colors = vals.map(v => v >= 4 ? 'rgba(240,68,68,.75)' : v >= 2 ? 'rgba(245,166,35,.75)' : 'rgba(79,142,247,.75)');
+  document.getElementById('chart-vendor-meta').textContent = `${violations.length} total violations`;
+  if (chartVendor) chartVendor.destroy();
+  chartVendor = new Chart(document.getElementById('chart-vendor'), {
+    type:'bar',
+    data:{ labels, datasets:[{ label:'Violations', data:vals, backgroundColor:colors, borderRadius:4, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales:{ y:{ beginAtZero:true, ticks:{ stepSize:1 }, grid:{ color:'rgba(255,255,255,0.04)' } }, x:{ grid:{ display:false }, ticks:{ font:{ size:9 } } } } }
+  });
+}
+
+function buildRegBreakdown() {
+  fetch(API + '/api/violations').then(r=>r.json()).then(data => {
+    const reg = {'GDPR Art.9 / DPDP Sec.9':0, 'GDPR Art.5 / DPDP Sec.6':0, 'GDPR Art.87 / DPDP Sec.2(t)':0, 'Other':0};
+    data.forEach(v => {
+      const g = v.gdpr_article || '';
+      if (g.includes('Art. 9')) reg['GDPR Art.9 / DPDP Sec.9']++;
+      else if (g.includes('Art. 5')) reg['GDPR Art.5 / DPDP Sec.6']++;
+      else if (g.includes('Art. 87')) reg['GDPR Art.87 / DPDP Sec.2(t)']++;
+      else reg['Other']++;
+    });
+    const total = Object.values(reg).reduce((a,b)=>a+b, 1);
+    const colors = ['var(--red)','var(--amber)','var(--purple)','var(--brand)'];
+    document.getElementById('reg-breakdown').innerHTML = Object.entries(reg).map(([label,val],i)=>`
+      <div>
+        <div class="reg-bar-row"><span style="font-size:10px;color:var(--text2)">${label}</span><span style="font-size:10px;font-family:var(--mono);color:${colors[i]}">${val}</span></div>
+        <div class="reg-bar"><div class="reg-fill" style="width:${Math.round(val/total*100)}%;background:${colors[i]}"></div></div>
+      </div>`).join('');
+  }).catch(()=>{});
+}
+
+// ══ Simulate ════════════════════════════════════════════
+async function runSimulate() {
+  const btn = document.querySelector('.btn-sim');
+  btn.textContent = '⟳ Simulating...';
+  btn.disabled = true;
+  try {
+    const r = await fetch(API + '/api/simulate', { method:'POST' });
+    const data = await r.json();
+    await loadAll();
+    btn.textContent = `✓ +${data.new_violations} violations`;
+    setTimeout(()=>{ btn.textContent = '▶ Simulate Flows'; btn.disabled = false; }, 2000);
+  } catch(e) {
+    btn.textContent = 'API offline';
+    btn.disabled = false;
+  }
+}
+
+// ══ D3 Graph ════════════════════════════════════════════
+async function buildGraph() {
+  if (graphBuilt) return;
+  const el = document.getElementById('graph-svg');
+  const W = el.clientWidth, H = el.clientHeight;
+  try {
+    const r = await fetch(API + '/api/graph');
+    const {nodes, links} = await r.json();
+    if (!nodes || !nodes.length) return;
+    graphBuilt = true;
+    const svg = d3.select('#graph-svg').attr('width',W).attr('height',H);
+    svg.selectAll('*').remove();
+    const defs = svg.append('defs');
+    ['ok','viol'].forEach(t => {
+      defs.append('marker').attr('id','arr-'+t).attr('viewBox','0 0 10 10').attr('refX',22).attr('refY',5).attr('markerWidth',5).attr('markerHeight',5).attr('orient','auto-start-reverse')
+        .append('path').attr('d','M0,0L10,5L0,10Z').attr('fill', t==='viol'?'#f04444':'#374151');
+    });
+    const simLinks = links.map(l => ({...l}));
+    const simNodes = nodes.map(n => ({...n}));
+    const sim = d3.forceSimulation(simNodes)
+      .force('link', d3.forceLink(simLinks).id(d=>d.id).distance(120))
+      .force('charge', d3.forceManyBody().strength(-280))
+      .force('center', d3.forceCenter(W/2,H/2))
+      .force('collision', d3.forceCollide(36));
+    const link = svg.append('g').selectAll('line').data(simLinks).enter().append('line')
+      .attr('stroke', d => d.violation ? '#f04444' : '#374151')
+      .attr('stroke-width', d => d.violation ? 2 : 1)
+      .attr('stroke-dasharray', d => d.violation ? '6,3' : null)
+      .attr('opacity', d => d.violation ? 1 : 0.5)
+      .attr('marker-end', d => 'url(#arr-'+(d.violation?'viol':'ok')+')');
+    const nodeG = svg.append('g').selectAll('g').data(simNodes).enter().append('g')
+      .style('cursor','pointer')
+      .call(d3.drag()
+        .on('start',(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;})
+        .on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y;})
+        .on('end',(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+    nodeG.append('circle')
+      .attr('r', d => d.type==='internal'?15:12)
+      .attr('fill', d => d.type==='internal'?'rgba(34,212,200,0.12)':d.type==='authorized'?'rgba(75,85,99,0.2)':'rgba(239,68,68,0.12)')
+      .attr('stroke', d => d.type==='internal'?'#22d4c8':d.type==='authorized'?'#4b5563':'#ef4444')
+      .attr('stroke-width', d => d.type==='unauthorized'?2:1.5);
+    nodeG.filter(d=>d.type==='unauthorized').append('circle')
+      .attr('r',12).attr('fill','none').attr('stroke','#ef4444').attr('stroke-width',1).attr('opacity',0)
+      .each(function(){const e=d3.select(this);(function p(){e.attr('r',12).attr('opacity',0.6).transition().duration(1500).attr('r',22).attr('opacity',0).on('end',p)})();});
+    nodeG.append('text').attr('dy','28px').attr('text-anchor','middle')
+      .attr('font-family','IBM Plex Mono,monospace').attr('font-size','9px').attr('fill','#8890a8')
+      .text(d=>d.id.length>16?d.id.slice(0,15)+'…':d.id);
+    const tt = document.getElementById('graph-tt');
+    const ctr = el.getBoundingClientRect();
+    nodeG.on('mouseover',(e,d)=>{
+      document.getElementById('tt-name').textContent=d.id;
+      document.getElementById('tt-type').textContent=d.type;
+      document.getElementById('tt-risk').textContent=d.risk!=null?d.risk+'/100':'—';
+      const s=document.getElementById('tt-status');
+      s.textContent=d.type==='unauthorized'?'VIOLATION':d.type==='authorized'?'Authorized':'Internal';
+      s.style.color=d.type==='unauthorized'?'#ff6b6b':d.type==='authorized'?'#22c98a':'#8890a8';
+      tt.style.left=(e.clientX-el.getBoundingClientRect().left+12)+'px';
+      tt.style.top=(e.clientY-el.getBoundingClientRect().top-10)+'px';
+      tt.classList.add('show');
+    }).on('mouseout',()=>tt.classList.remove('show'));
+    sim.on('tick',()=>{
+      link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+      nodeG.attr('transform',d=>`translate(${Math.max(18,Math.min(W-18,d.x))},${Math.max(18,Math.min(H-18,d.y))})`);
+    });
+  } catch(e) {
+    document.getElementById('graph-svg').innerHTML = `<text x="50%" y="50%" fill="#525a72" font-family="monospace" font-size="12" text-anchor="middle">Backend offline — start server.py to see live graph</text>`;
+  }
+}
+
+// ══ WebSocket ════════════════════════════════════════════
+function connectWS() {
+  try {
+    ws = new WebSocket('ws://localhost:8000/ws/violations');
+    ws.onopen = () => console.log('[WS] Connected');
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'violation') addFeedItem(msg.data);
+      if (msg.type === 'connected') populateFeed();
+    };
+    ws.onclose = () => setTimeout(connectWS, 3000);
+    ws.onerror = () => {};
+  } catch(e) {}
+}
+
+function addFeedItem(v) {
+  const feed = document.getElementById('live-feed');
+  const loading = feed.querySelector('.loading');
+  if (loading) loading.remove();
+  const sc = {CRITICAL:'var(--red2)',HIGH:'var(--amber)',MEDIUM:'var(--brand)'}[v.severity]||'var(--text2)';
+  const div = document.createElement('div');
+  div.className = 'fi';
+  div.innerHTML = `
+    <span class="fi-time">${new Date().toTimeString().slice(0,8)}</span>
+    <div class="fi-body">
+      <div class="fi-title" style="color:${sc}">[${v.severity}] ${v.src_service} → ${v.dst_vendor}</div>
+      <div class="fi-detail">${(v.gdpr_article||'').slice(0,40)} | ${(v.dpdp_section||'').slice(0,30)}</div>
+    </div>`;
+  feed.insertBefore(div, feed.firstChild);
+  if (feed.children.length > 15) feed.removeChild(feed.lastChild);
+}
+
+async function populateFeed() {
+  try {
+    const r = await fetch(API + '/api/violations?limit=8');
+    const data = await r.json();
+    const feed = document.getElementById('live-feed');
+    feed.innerHTML = '';
+    data.forEach(v => addFeedItem(v));
+  } catch(e) {}
+}
+
+// ══ PDF Download ═════════════════════════════════════════
+async function downloadPDF() {
+  const status = document.getElementById('pdf-status');
+  status.style.color = 'var(--text3)';
+  status.textContent = '⏳ Generating…';
+
+  // Try backend first
+  try {
+    const res = await fetch(API + '/api/report/pdf', {signal: AbortSignal.timeout(5000)});
+    if (!res.ok) throw new Error(`Server ${res.status}`);
+    const blob = await res.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `DataSentinel_DBOM_${new Date().toISOString().slice(0,10)}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    status.style.color = '#10d98a';
+    status.textContent = '✅ Downloaded from backend!';
+    setTimeout(() => { status.textContent = ''; }, 5000);
+    return;
+  } catch(e) {
+    status.style.color = '#f59e0b';
+    status.textContent = '⚠ Backend offline — generating in-browser PDF…';
+  }
+
+  // Fallback: generate PDF in browser using jsPDF
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const W = 190;
+    const today = new Date().toISOString().slice(0,10);
+    let y = 18;
+
+    const addText = (txt, x, size, bold, color) => {
+      doc.setFontSize(size);
+      doc.setFont('helvetica', bold ? 'bold' : 'normal');
+      doc.setTextColor(...(color || [30,41,59]));
+      doc.text(txt, x, y);
+    };
+
+    // Header
+    doc.setFillColor(26, 86, 219);
+    doc.rect(0, 0, 210, 28, 'F');
+    doc.setFontSize(18); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+    doc.text('DataSentinel', 10, 12);
+    doc.setFontSize(9); doc.setFont('helvetica','normal');
+    doc.text('Data Bill of Materials — GDPR + DPDP Act 2023', 10, 19);
+    doc.text(`Generated: ${today}`, 10, 25);
+    y = 40;
+
+    // Fetch live data
+    let stats = {total_flows:0,total_violations:0,critical_violations:0,total_vendors:0};
+    let viols = [];
+    let vendors = [];
+    try {
+      const sr = await fetch(API+'/api/stats',{signal:AbortSignal.timeout(2000)});
+      if(sr.ok) stats = await sr.json();
+    } catch(e){}
+    try {
+      const vr = await fetch(API+'/api/violations',{signal:AbortSignal.timeout(2000)});
+      if(vr.ok) viols = await vr.json();
+    } catch(e){}
+    try {
+      const dr = await fetch(API+'/api/vendors',{signal:AbortSignal.timeout(2000)});
+      if(dr.ok) vendors = await dr.json();
+    } catch(e){}
+
+    // Section 1 — Executive Summary
+    doc.setFillColor(30,58,95); doc.rect(10, y-5, W, 9, 'F');
+    doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+    doc.text('Section 1 — Executive Summary', 14, y+1); y += 14;
+    doc.setTextColor(30,41,59); doc.setFont('helvetica','normal'); doc.setFontSize(9);
+    doc.text(`Total Flows Intercepted : ${stats.total_flows}`, 14, y); y+=6;
+    doc.text(`Total Violations        : ${stats.total_violations}`, 14, y); y+=6;
+    doc.text(`Critical Violations     : ${stats.critical_violations}`, 14, y); y+=6;
+    doc.text(`Total Vendors Seen      : ${stats.total_vendors}`, 14, y); y+=6;
+    const risk = stats.critical_violations > 0 ? 'HIGH RISK' : stats.total_violations > 0 ? 'MEDIUM RISK' : 'LOW RISK';
+    doc.setFont('helvetica','bold');
+    doc.setTextColor(stats.critical_violations > 0 ? 220 : 180, 30, 30);
+    doc.text(`Overall Risk Rating     : ${risk}`, 14, y); y += 14;
+
+    // Section 3 — Violations
+    doc.setFillColor(30,58,95); doc.rect(10, y-5, W, 9, 'F');
+    doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+    doc.text('Section 3 — Policy Violations', 14, y+1); y += 12;
+
+    if (viols.length === 0) {
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100,116,139);
+      doc.text('No violations recorded yet.', 14, y); y += 10;
+    } else {
+      const rows = viols.slice(0,40).map(v => [
+        (v.timestamp||'').slice(11,19),
+        (v.src_service||'—').slice(0,18),
+        (v.dst_vendor||'—').slice(0,22),
+        (Array.isArray(v.pii_categories)?v.pii_categories:[]).join(', ').slice(0,20),
+        v.severity||'?'
+      ]);
+      doc.autoTable({
+        startY: y,
+        head: [['Time','Service','Vendor','PII Categories','Severity']],
+        body: rows,
+        theme: 'striped',
+        headStyles: {fillColor:[26,86,219], textColor:255, fontSize:8, fontStyle:'bold'},
+        bodyStyles: {fontSize:8, textColor:[30,41,59]},
+        alternateRowStyles: {fillColor:[241,245,249]},
+        columnStyles: { 4: {fontStyle:'bold'} },
+        margin: {left:10, right:10},
+      });
+      y = doc.lastAutoTable.finalY + 10;
+    }
+
+    // Section 2 — Vendor Risk Table
+    if (y > 240) { doc.addPage(); y = 20; }
+    doc.setFillColor(30,58,95); doc.rect(10, y-5, W, 9, 'F');
+    doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+    doc.text('Section 2 — Vendor Risk Table', 14, y+1); y += 12;
+
+    if (vendors.length === 0) {
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100,116,139);
+      doc.text('No vendors recorded yet.', 14, y); y += 10;
+    } else {
+      const vrows = vendors.map(v => [
+        (v.vendor_host||'—').slice(0,28),
+        v.tier||'—',
+        v.jurisdiction||'—',
+        String(v.risk_score||0),
+        v.authorized ? 'YES' : 'NO'
+      ]);
+      doc.autoTable({
+        startY: y,
+        head: [['Vendor','Tier','Jurisdiction','Risk Score','Authorized']],
+        body: vrows,
+        theme: 'striped',
+        headStyles: {fillColor:[26,86,219], textColor:255, fontSize:8, fontStyle:'bold'},
+        bodyStyles: {fontSize:8, textColor:[30,41,59]},
+        alternateRowStyles: {fillColor:[241,245,249]},
+        margin: {left:10, right:10},
+      });
+      y = doc.lastAutoTable.finalY + 10;
+    }
+
+    // Section 4 — Remediation
+    if (y > 240) { doc.addPage(); y = 20; }
+    doc.setFillColor(30,58,95); doc.rect(10, y-5, W, 9, 'F');
+    doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+    doc.text('Section 4 — Remediation Checklist', 14, y+1); y += 12;
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(30,41,59);
+    const remItems = [...new Set(viols.map(v=>v.remediation).filter(Boolean))].slice(0,15);
+    if (remItems.length === 0) {
+      doc.setTextColor(100,116,139); doc.text('No remediation items.', 14, y);
+    } else {
+      remItems.forEach(item => {
+        if (y > 270) { doc.addPage(); y = 20; }
+        const lines = doc.splitTextToSize(`☐  ${item}`, W-8);
+        doc.text(lines, 14, y);
+        y += lines.length * 5 + 3;
+      });
+    }
+
+    // Footer
+    const pages = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      doc.setFontSize(7); doc.setTextColor(148,163,184);
+      doc.text(`DataSentinel DBOM Report — ${today} — Page ${i} of ${pages}`, 10, 290);
+      doc.text('GDPR + DPDP Act 2023 Compliance', 155, 290);
+    }
+
+    doc.save(`DataSentinel_DBOM_${today}.pdf`);
+    status.style.color = '#10d98a';
+    status.textContent = '✅ PDF downloaded (in-browser)!';
+  } catch(e2) {
+    status.style.color = '#ef4444';
+    status.textContent = `❌ PDF failed: ${e2.message}`;
+    console.error(e2);
+  }
+  setTimeout(() => { status.textContent = ''; status.style.color = ''; }, 7000);
+}
+
+// ══ API Endpoints Table ══════════════════════════════════
+function populateAPITable() {
+  const endpoints = [
+    ['GET', '/api/stats',        'Dashboard metric cards'],
+    ['GET', '/api/violations',   'All violations with GDPR+DPDP mapping'],
+    ['GET', '/api/vendors',      'DBOM — all vendor risk data'],
+    ['GET', '/api/flows',        'Captured HTTP flow records'],
+    ['GET', '/api/graph',        'Graph nodes + links for D3.js'],
+    ['POST','/api/simulate',     'Run traffic simulation round'],
+    ['GET', '/api/report/pdf',   'Download DBOM PDF report'],
+    ['WS',  '/ws/violations',    'Real-time violation stream'],
+    ['GET', '/docs',             'Interactive API documentation'],
+  ];
+  document.getElementById('api-endpoints-table').innerHTML = endpoints.map(([m,e,d]) => `
+    <tr>
+      <td><span class="badge ${m==='POST'?'b-amber':m==='WS'?'b-purple':'b-blue'}">${m}</span></td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--brand)">${e}</td>
+      <td style="font-size:11px;color:var(--text2)">${d}</td>
+      <td><a href="${API+e}" target="_blank" style="color:var(--brand);font-size:10px;text-decoration:none">${m!=='WS'?'Open ↗':''}</a></td>
+    </tr>`).join('');
+}
+
+// ══ Navigation ═══════════════════════════════════════════
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelector(`.nav-item[onclick="showPage('${id}')"]`).classList.add('active');
+  if (id==='flowgraph') setTimeout(buildGraph, 80);
+  if (id==='violations') loadViolations('');
+  if (id==='dbom') loadVendors();
+  if (id==='reports') populateAPITable();
+}
+
+// ══ Init ═════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  loadAll();
+  connectWS();
+  setInterval(loadAll, 8000); // Refresh every 8s
+});
+</script>
+</body>
+</html>

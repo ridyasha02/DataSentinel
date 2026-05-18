@@ -1,0 +1,178 @@
+version: "1.0"
+organization: "Demo Corp Pvt. Ltd."
+regulations: [GDPR, DPDP]
+denied_by_default: true
+alert_on_special_category: true
+
+authorized_flows:
+  # ─── Original real-vendor flows ────────────────────────────────────
+  - id: AF001
+    from_service: "frontend"
+    to_vendor: "auth0.com"
+    allowed_pii: [EMAIL, USER_ID]
+    gdpr_legal_basis: "contract"
+    gdpr_article: "Art. 6(1)(b)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "US"
+
+  - id: AF002
+    from_service: "paymentservice"
+    to_vendor: "stripe.com"
+    allowed_pii: [FINANCIAL_DATA, EMAIL]
+    gdpr_legal_basis: "contract"
+    gdpr_article: "Art. 6(1)(b)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "US"
+
+  - id: AF003
+    from_service: "searchservice"
+    to_vendor: "elastic-cloud.com"
+    allowed_pii: [USER_ID]
+    gdpr_legal_basis: "legitimate_interest"
+    gdpr_article: "Art. 6(1)(f)"
+    dpdp_legal_basis: "legitimate_use"
+    dpdp_section: "Sec. 7"
+    jurisdiction: "EU"
+
+  - id: AF004
+    from_service: "frontend"
+    to_vendor: "aws-cloudfront.net"
+    allowed_pii: [DEVICE_ID]
+    gdpr_legal_basis: "legitimate_interest"
+    gdpr_article: "Art. 6(1)(f)"
+    dpdp_legal_basis: "legitimate_use"
+    dpdp_section: "Sec. 7"
+    jurisdiction: "EU"
+
+  - id: AF005
+    from_service: "paymentservice"
+    to_vendor: "razorpay.com"
+    allowed_pii: [FINANCIAL_DATA, EMAIL, PHONE]
+    gdpr_legal_basis: "contract"
+    gdpr_article: "Art. 6(1)(b)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "IN"
+
+  - id: AF006
+    from_service: "kycservice"
+    to_vendor: "aadhaar-api.gov.in"
+    allowed_pii: [NATIONAL_ID, EMAIL, PHONE]
+    gdpr_legal_basis: "legal_obligation"
+    gdpr_article: "Art. 6(1)(c)"
+    dpdp_legal_basis: "legal_obligation"
+    dpdp_section: "Sec. 7(b)"
+    jurisdiction: "IN"
+
+  - id: AF007
+    from_service: "kycservice"
+    to_vendor: "digilocker.gov.in"
+    allowed_pii: [NATIONAL_ID]
+    gdpr_legal_basis: "legal_obligation"
+    gdpr_article: "Art. 6(1)(c)"
+    dpdp_legal_basis: "legal_obligation"
+    dpdp_section: "Sec. 7(b)"
+    jurisdiction: "IN"
+
+  # ─── ShopIndia fake vendor flows (all routed through mitmproxy) ────
+  - id: AF008
+    from_service: "frontend"
+    to_vendor: "analytics.shopindia.fake"
+    allowed_pii: [USER_ID, BEHAVIORAL, DEVICE_ID]
+    gdpr_legal_basis: "consent"
+    gdpr_article: "Art. 6(1)(a)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "IN"
+
+  - id: AF009
+    from_service: "checkoutservice"
+    to_vendor: "payments.shopindia.fake"
+    allowed_pii: [FINANCIAL_DATA, EMAIL]
+    gdpr_legal_basis: "contract"
+    gdpr_article: "Art. 6(1)(b)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "IN"
+
+  - id: AF010
+    from_service: "adservice"
+    to_vendor: "tracking.shopindia.fake"
+    allowed_pii: [DEVICE_ID, BEHAVIORAL]
+    gdpr_legal_basis: "consent"
+    gdpr_article: "Art. 6(1)(a)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "IN"
+
+  - id: AF011
+    from_service: "emailservice"
+    to_vendor: "email.shopindia.fake"
+    allowed_pii: [EMAIL]
+    gdpr_legal_basis: "contract"
+    gdpr_article: "Art. 6(1)(b)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "IN"
+
+  - id: AF012
+    from_service: "checkoutservice"
+    to_vendor: "crm.shopindia.fake"
+    allowed_pii: [EMAIL, PHONE]
+    gdpr_legal_basis: "legitimate_interest"
+    gdpr_article: "Art. 6(1)(f)"
+    dpdp_legal_basis: "legitimate_use"
+    dpdp_section: "Sec. 7"
+    jurisdiction: "IN"
+
+  - id: AF013
+    from_service: "searchservice"
+    to_vendor: "search.shopindia.fake"
+    allowed_pii: [USER_ID, BEHAVIORAL]
+    gdpr_legal_basis: "legitimate_interest"
+    gdpr_article: "Art. 6(1)(f)"
+    dpdp_legal_basis: "legitimate_use"
+    dpdp_section: "Sec. 7"
+    jurisdiction: "IN"
+
+  - id: AF014
+    from_service: "adservice"
+    to_vendor: "ads.shopindia.fake"
+    allowed_pii: [DEVICE_ID, BEHAVIORAL]
+    gdpr_legal_basis: "consent"
+    gdpr_article: "Art. 6(1)(a)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "IN"
+
+  - id: AF015
+    from_service: "frontend"
+    to_vendor: "support.shopindia.fake"
+    allowed_pii: [EMAIL, PHONE]
+    gdpr_legal_basis: "contract"
+    gdpr_article: "Art. 6(1)(b)"
+    dpdp_legal_basis: "consent"
+    dpdp_section: "Sec. 6"
+    jurisdiction: "IN"
+
+  - id: AF016
+    from_service: "checkoutservice"
+    to_vendor: "kyc.shopindia.fake"
+    allowed_pii: [NATIONAL_ID]
+    gdpr_legal_basis: "legal_obligation"
+    gdpr_article: "Art. 6(1)(c)"
+    dpdp_legal_basis: "legal_obligation"
+    dpdp_section: "Sec. 7(b)"
+    jurisdiction: "IN"
+
+  - id: AF017
+    from_service: "recommendationservice"
+    to_vendor: "logs.shopindia.fake"
+    allowed_pii: [BEHAVIORAL]
+    gdpr_legal_basis: "legitimate_interest"
+    gdpr_article: "Art. 6(1)(f)"
+    dpdp_legal_basis: "legitimate_use"
+    dpdp_section: "Sec. 7"
+    jurisdiction: "IN"
